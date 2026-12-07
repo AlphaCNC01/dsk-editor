@@ -39,9 +39,10 @@
 //
 // MODULE LAYOUT:
 // This file is the facade of a small pipeline — gcode-profile.js (tool
-// catalog, cutting data, depth resolution), gcode-toolpath.js (geometry ->
-// abstract moves) and gcode-post.js (moves -> controller text). All three
-// load before this file; see docs/gcode.md.
+// catalog, cutting data, depth resolution), the geometry modules
+// gcode-geometry.js / gcode-machine.js / gcode-offset.js / gcode-arcs.js /
+// gcode-toolpath.js (contours -> abstract moves) and gcode-post.js (moves ->
+// controller text). All of them load before this file; see docs/gcode.md.
 //
 // TOOLPATH STRATEGY:
 // Every milled layer becomes one or more closed toolpaths, radius-
@@ -53,7 +54,9 @@
 // ============================================================================
 const ExportGCode = (() => {
   const { pickTool, resolveDepth, feedFor, safeZ: profileSafeZ } = GCodeProfile;
-  const { toMachineShape, buildShapePaths, toolpathMoves, ringGroupMoves, rasterPocketMoves, toMachineDirection } = GCodeToolpath;
+  const { toMachineShape, toMachineDirection } = GCodeMachine;
+  const { buildShapePaths } = GCodeOffset;
+  const { toolpathMoves, ringGroupMoves, rasterPocketMoves } = GCodeToolpath;
 
   // --------------------------------------------------------------------
   // Top-level: entries -> grouped files
@@ -145,6 +148,7 @@ const ExportGCode = (() => {
   // is exactly what gets exported.
   function buildPrograms(entries, p, orderNumber){
     const { W, H, thickness } = p;
+    const safeZ = profileSafeZ(thickness);
     const warnings = [];
     const groups = new Map(); // key `${side}|${toolId}` -> { side, tool, items: [{path,targetZ,feed}] }
 
@@ -172,7 +176,7 @@ const ExportGCode = (() => {
       const feed = feedFor(tool, layerId);
       if (millType === 'raster') {
         const dir = toMachineDirection(entry.entryDir || { x: 0, y: -1 }, machining.side, W, H);
-        const r = rasterPocketMoves(shape.verts, dir, thickness, targetZ, tool, profileSafeZ(thickness), feed, machining.stages || 2);
+        const r = rasterPocketMoves(shape.verts, dir, { thickness, targetZ, tool, safeZ, feed }, machining.stages || 2);
         if (!r || !r.moves) warnings.push(`Слой ${layerId}: растровая выборка не построена${r ? ': фреза не помещается' : ''}`);
         else group.items.push({ path: r, targetZ, feed, entryIdx, entry: machining.entry, order: machining.order });
         continue;
@@ -184,7 +188,6 @@ const ExportGCode = (() => {
       for (const path of toolpaths) group.items.push({ path, targetZ, feed, entryIdx, entry: machining.entry, order: machining.order });
     }
 
-    const safeZ = profileSafeZ(thickness);
     const programs = [];
     for (const { side, tool, items } of groups.values()){
       const ordered = chainCoaxialCircles(orderItems(items));
@@ -194,10 +197,11 @@ const ExportGCode = (() => {
       for (let i = 0; i < ordered.length; ){
         let j = i + 1;
         const it = ordered[i];
+        const cut = { thickness, targetZ: it.targetZ, tool, safeZ, feed: it.feed, entry: it.entry };
         if (it.path.moves) { moves.push(...it.path.moves); i++; continue; }
         if (it.path.gen !== undefined) while (j < ordered.length && ordered[j].entryIdx === it.entryIdx && ordered[j].path.gen !== undefined) j++;
-        if (j - i > 1) moves.push(...ringGroupMoves(ordered.slice(i, j).map(x => x.path), thickness, it.targetZ, tool, safeZ, it.feed, it.entry));
-        else moves.push(...toolpathMoves(it.path, thickness, it.targetZ, tool, safeZ, it.feed, it.entry, it.link));
+        if (j - i > 1) moves.push(...ringGroupMoves(ordered.slice(i, j).map(x => x.path), cut));
+        else moves.push(...toolpathMoves(it.path, cut, it.link));
         i = j;
       }
       programs.push({ filename: buildFilename(orderNumber, side, tool), side, tool, safeZ, moves });

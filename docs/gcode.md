@@ -15,12 +15,16 @@ How the export of CNC programs (`.tap`) for the shop's router works. The program
 | File | Global | Contents |
 |---|---|---|
 | `js/export/gcode-profile.js` | `GCodeProfile` | cutter catalog (spindle speed, feed, depth per pass, stepover), cutter choice by depth, `resolveDepth`, feed by operation type |
-| `js/export/gcode-toolpath.js` | `GCodeToolpath` | conversion to machine coordinates (mirror, orientation), offset, arcs, entry, pockets → abstract `Move`s |
+| `js/export/gcode-geometry.js` | `GCodeGeometry` | shared plain-geometry helpers (bulge centre, area/winding, Douglas–Peucker) |
+| `js/export/gcode-machine.js` | `GCodeMachine` | conversion to machine coordinates (bottom-side mirror, orientation), contour → machine-space shape |
+| `js/export/gcode-offset.js` | `GCodeOffset` | tool-radius compensation (cavalier, Clipper fallback), climb direction, pocket rings, circles |
+| `js/export/gcode-arcs.js` | `GCodeArcs` | arc fitting: polyline → G1 lines and G2/G3 arcs |
+| `js/export/gcode-toolpath.js` | `GCodeToolpath` | depth passes, entry strategies, holes, linked pocket rings, T-slot raster → abstract `Move`s |
 | `js/export/gcode-post.js` | `GCodePost` | `Move[]` → NCStudio text; the only module that knows the dialect |
 | `js/export/gcode.js` | `ExportGCode` | grouping by (side, cutter), machining order, file names, download |
 | `js/export/gcode-preview.js` | `GCodePreview` | toolpath overlay on the preview, machining time, warnings |
 
-Pipeline: `entries → (profile) → toolpaths → ordering → post → text`. The preview is built from the same programs as the export (`ExportGCode.buildPrograms`).
+Pipeline: `entries → (profile) → machine shapes → offset → moves (entries, arcs) → ordering → post → text`. The modules load in that order (index.html); each one only uses the ones before it. The preview is built from the same programs as the export (`ExportGCode.buildPrograms`).
 
 **Move** (absolute machine coordinates, mm): `{ t: 'rapid', x?, y?, z? }` → G0; `{ t: 'line', x?, y?, z?, f? }` → G1; `{ t: 'arc', cw, x, y, i, j, z?, f? }` → G2/G3 (I/J — centre offset from the arc's start).
 

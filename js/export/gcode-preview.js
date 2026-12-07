@@ -48,7 +48,7 @@ const GCodePreview = (() => {
 
   // Time, lengths and warnings for the programs of one panel.
   function analyze(programs, p, warnings){
-    const ext = GCodeToolpath.machineExtent(p.W, p.H);
+    const ext = GCodeMachine.machineExtent(p.W, p.H);
     const out = { programs: [], totalMinutes: 0, warnings: [...(warnings || [])] };
     for (const program of programs){
       let cutMM = 0, rapidMM = 0, minutes = 0, belowTable = false, outside = false;
@@ -78,7 +78,7 @@ const GCodePreview = (() => {
     const parts = [];
     for (const program of programs){
       const toView = (x, y) => {
-        const d = GCodeToolpath.fromMachinePoint(x, y, program.side, p.W, p.H);
+        const d = GCodeMachine.fromMachinePoint(x, y, program.side, p.W, p.H);
         return { x: d.x, y: p.H - d.y };
       };
       let d = '';
