@@ -1,8 +1,8 @@
 // Service worker DSK Editor.
-// Стратегия: stale-while-revalidate. Файл отдаётся из кэша мгновенно (работает офлайн),
-// а в фоне при наличии сети обновляется — свежая версия появляется при следующем открытии.
-// Поэтому вручную менять версию при каждом релизе не нужно. CACHE_VERSION меняйте только
-// если нужно принудительно сбросить кэш (например, переименовали/удалили файлы).
+// Strategy: stale-while-revalidate. A file is served from the cache immediately (works
+// offline) and refreshed in the background when the network is available — the fresh
+// version shows up on the next open. So there is no need to bump the version on every
+// release. Change CACHE_VERSION only to force a cache reset (e.g. files were renamed/removed).
 const CACHE_VERSION = 'v5';
 const CACHE = 'dsk-editor-' + CACHE_VERSION;
 
@@ -78,7 +78,7 @@ const PRECACHE = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE).then((cache) =>
-      // по одному, чтобы отсутствующий файл не ломал установку целиком
+      // one by one, so a missing file doesn't break the whole install
       Promise.all(PRECACHE.map((url) => cache.add(url).catch(() => {})))
     ).then(() => self.skipWaiting())
   );
@@ -108,7 +108,7 @@ self.addEventListener('fetch', (event) => {
       if (cached) { event.waitUntil(network); return cached; }
       const res = await network;
       if (res) return res;
-      // офлайн и нет в кэше: для переходов по страницам отдаём главную
+      // offline and not cached: page navigations fall back to the main page
       if (req.mode === 'navigate') { const home = await cache.match('./'); if (home) return home; }
       return new Response('Офлайн, файла нет в кэше', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     })

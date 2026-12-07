@@ -65,7 +65,7 @@ ${passthroughLines ? passthroughLines + '\n' : ''}    },`;
     if (!meta.elementId) {
       // Blank/scratch geometry with no source element attached — just the
       // parts[] array on its own, for pasting into a brand NEW element's
-      // variants block (see README "как добавить новый элемент").
+      // variants block (see js/elements/GUIDE.md).
       return partsBodyText();
     }
     return repeatableVariantSnippet(meta);
@@ -87,8 +87,8 @@ ${passthroughLines ? passthroughLines + '\n' : ''}    },`;
     const meta = EditorState.getMeta();
     const snippet = buildSnippet();
     const header = meta.elementId
-      ? `// Замените вариант "${meta.variantKey}" внутри variants: { ... } в js/elements/${sourceFileGuess(meta.elementId)}.js этим блоком:\n\n`
-      : `// Новый элемент — вставьте это как содержимое parts: [ ... ] нужного варианта:\n\n`;
+      ? `// Replace variant "${meta.variantKey}" inside variants: { ... } in js/elements/${sourceFileGuess(meta.elementId)}.js with this block:\n\n`
+      : `// New element — paste this as the contents of parts: [ ... ] of the target variant:\n\n`;
     downloadFile(header + snippet + '\n', (meta.elementId || 'new-element') + '.' + (meta.variantKey || 'variant') + '.snippet.js');
   }
 

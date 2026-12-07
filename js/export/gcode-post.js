@@ -77,5 +77,5 @@ const GCodePost = (() => {
     return lines.join('\r\n') + '\r\n';
   }
 
-  return { render, fmt };
+  return { render };
 })();

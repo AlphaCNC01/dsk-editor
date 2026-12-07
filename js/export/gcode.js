@@ -41,22 +41,19 @@
 // This file is the facade of a small pipeline — gcode-profile.js (tool
 // catalog, cutting data, depth resolution), gcode-toolpath.js (geometry ->
 // abstract moves) and gcode-post.js (moves -> controller text). All three
-// load before this file; see docs/gcode-rewrite-plan.md.
+// load before this file; see docs/gcode.md.
 //
 // TOOLPATH STRATEGY:
 // Every milled layer becomes one or more closed toolpaths, radius-
-// compensated per its `millType` (contour/outside/inside/pocket — see
-// layers.js), cut in successive depth passes (never plunging straight to
-// full depth in one go). Each pass enters the material by ramping Z down
-// while zigzagging back and forth along the contour's own first stretch,
-// then finishes the remainder of that pass's lap at the reached depth —
-// the same entry strategy visible in this shop's own reference .tap files
-// (a straight plunge would shock a large-diameter cutter; ramping spreads
-// the entry over distance instead of a single point). See rampedPassMoves in gcode-toolpath.js.
+// compensated per its `millType` (contour/outside/inside/pocket/raster —
+// see layers.js), cut in successive depth passes (never plunging straight
+// to full depth in one go). How each pass enters the material (plunge,
+// zigzag ramp or spiral) comes from the layer's `machining.entry` — see
+// entryPassMoves in gcode-toolpath.js.
 // ============================================================================
 const ExportGCode = (() => {
-  const { TOOLS, pickTool, resolveDepth, feedFor, safeZ: profileSafeZ } = GCodeProfile;
-  const { clipperOffset, ringArea, toMachinePolyline, toMachineShape, buildToolpaths, buildShapePaths, toolpathMoves, ringGroupMoves, rasterPocketMoves, toMachineDirection } = GCodeToolpath;
+  const { pickTool, resolveDepth, feedFor, safeZ: profileSafeZ } = GCodeProfile;
+  const { toMachineShape, buildShapePaths, toolpathMoves, ringGroupMoves, rasterPocketMoves, toMachineDirection } = GCodeToolpath;
 
   // --------------------------------------------------------------------
   // Top-level: entries -> grouped files
@@ -257,5 +254,5 @@ const ExportGCode = (() => {
     return files;
   }
 
-  return { buildPrograms, buildFiles, downloadAll, downloadAs, TOOLS, pickTool, resolveDepth, clipperOffset, ringArea, toMachinePolyline, buildToolpaths };
+  return { buildPrograms, buildFiles, downloadAs };
 })();

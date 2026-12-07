@@ -1,8 +1,8 @@
 // ============================================================================
 // Main — bootstrap for the geometry editor.
 //
-// The JSON pane uses CodeMirror for syntax highlighting (loaded from CDN
-// in index.html) — the only external dependency this editor pulls in.
+// The JSON pane uses CodeMirror for syntax highlighting (vendor/codemirror,
+// loaded in index.html) — the only external dependency this editor pulls in.
 // Everything else (zoom/pan, layer colors, path rendering, layout tokens)
 // comes from the real project's own files, reused directly rather than
 // reimplemented or pulled from a library.

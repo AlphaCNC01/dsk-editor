@@ -111,5 +111,5 @@ const GCodePreview = (() => {
     return `<g id="gcodeOverlay" pointer-events="none">${parts.join('')}</g>`;
   }
 
-  return { analyze, overlaySvg, RAPID_FEED, TOOL_COLORS };
+  return { analyze, overlaySvg };
 })();

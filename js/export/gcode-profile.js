@@ -6,7 +6,7 @@
 // nothing about geometry or output dialect. Kept apart from the toolpath
 // builder (gcode-toolpath.js) and the post-processor (gcode-post.js) so
 // tuning cutting parameters never means touching either — see
-// docs/gcode-rewrite-plan.md for the overall pipeline.
+// docs/gcode.md for the overall pipeline.
 // ============================================================================
 const GCodeProfile = (() => {
 
@@ -117,5 +117,5 @@ const GCodeProfile = (() => {
     return ENGRAVING_LAYERS.has(layerId) ? tool.engraveFeed : tool.feed;
   }
 
-  return { TOOLS, SHALLOW_DEPTH_LIMIT, pickTool, resolveDepth, safeZ, feedFor, ENGRAVING_LAYERS };
+  return { pickTool, resolveDepth, safeZ, feedFor };
 })();

@@ -20,7 +20,7 @@ This is a step-by-step checklist. Follow it from top to bottom and the new eleme
 
 ## Step 1 — Geometry
 
-Find the **Elements** section further down and add:
+Each element lives in its own file in `js/elements/` (see `usb-charger.js` or `tray.js` for a complete example). Create `js/elements/my-element.js` and add:
 
 ```js
 const MY_ELEMENT_VARIANTS = registerSimpleEmbeddable({
@@ -42,6 +42,14 @@ const MY_ELEMENT_VARIANTS = registerSimpleEmbeddable({
   },
 });
 ```
+
+### Load the file
+
+There is no bundler, so the new file has to be listed in three places, next to the other element files:
+
+- `index.html`: `<script defer src="js/elements/my-element.js"></script>`, after `cable-pocket.js` and before `cable-channels.js`;
+- `geometry-editor/index.html`: the same line with a `../` prefix, so the element can be edited there too;
+- `sw.js`: add `"js/elements/my-element.js"` to `PRECACHE`, otherwise the installed app won't have it offline.
 
 ### `verts`
 
@@ -128,7 +136,7 @@ See **Cable channels** below.
 
 ## Step 2 — UI + Everything Else
 
-Find where the other managers are created by searching for:
+In `js/ui/element-managers.js`, find where the other managers are created by searching for:
 
 ```text
 createEmbeddableManager
@@ -193,7 +201,7 @@ Existing instances from an already-saved project keep whatever value was saved w
 
 ## Step 3 — Register It
 
-Find `ELEMENT_MANAGERS` — search for:
+Find `ELEMENT_MANAGERS` (same file, `js/ui/element-managers.js`) — search for:
 
 ```text
 ELEMENT_MANAGERS
@@ -328,7 +336,7 @@ Add the `cableNode` in **Step 1**. This works the same whether the element is a 
 
 ### 2a. Wiring a new TARGET element
 
-Every source's `cableTarget` field is resolved by `resolveCableTarget` inside the `cableChannels` element (search for `Element: Cable channels`). It currently understands three target kinds: `'none'`, `'tslot:<n>'` (the n-th instance, 0-based in creation order, of the `topNotches` list whose type is `'tslot'` — see `allTSlotEntryPoints`), and `'smallPocket:<n>'` / `'bigPocket:<n>'` (the n-th instance, 0-based in creation order, of that `cablePocket` type — see `worldNodes`).
+Every source's `cableTarget` field is resolved by `resolveCableTarget` in `js/elements/cable-channels.js`. It currently understands three target kinds: `'none'`, `'tslot:<n>'` (the n-th instance, 0-based in creation order, of the `topNotches` list whose type is `'tslot'` — see `allTSlotEntryPoints`), and `'smallPocket:<n>'` / `'bigPocket:<n>'` (the n-th instance, 0-based in creation order, of that `cablePocket` type — see `worldNodes`).
 
 To add a brand-new TARGET element (not just another `cablePocket` type), extend `resolveCableTarget` with one more branch that resolves your element's own key/prefix into a world-space node the same way the pocket branch does — filter that element's own instances (by type, if it has variants), call `worldNodes` on them, and index into the result.
 

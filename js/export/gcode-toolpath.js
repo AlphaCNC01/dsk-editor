@@ -1,8 +1,8 @@
 // ============================================================================
 // GCodeToolpath — geometry half of G-code export: drawing contours ->
-// machine-space polylines (bottom-side mirror + panel orientation),
-// tool-radius compensation via ClipperLib, and the ramped multi-pass entry
-// strategy. The output is a list of abstract moves (see the Move shape
+// machine-space shapes (bottom-side mirror + panel orientation),
+// tool-radius compensation (cavalier-contours, ClipperLib as fallback),
+// arc fitting, entry strategies and pocket rings. The output is a list of abstract moves (see the Move shape
 // below) — this file knows nothing about G-code text; formatting, modal
 // state and the controller's dialect all live in gcode-post.js. The WHY of
 // the bottom-side mirror and the vertical-panel orientation is documented
@@ -55,32 +55,15 @@ const GCodeToolpath = (() => {
   const ACTIVE_ORIENTATION = 'vertical'; // hardcoded for now, see file comment
 
   // --------------------------------------------------------------------
-  // Tool-radius compensation - delegated to ClipperLib
+  // Tool-radius compensation - ClipperLib fallback
   // --------------------------------------------------------------------
-  // Earlier versions of this file hand-rolled contour offsetting
-  // (tracking each arc's own center/radius, intersecting neighboring
-  // offset primitives, degenerating a collapsed fillet into a miter,
-  // etc). That approach kept producing self-intersecting, jagged
-  // toolpaths on real production geometry -- most reliably on shapes
-  // built from several very differently-sized arcs meeting at genuine
-  // (non-tangent) corners, like the wireless-charger pocket -- because
-  // hand-written polygon offsetting is a notoriously easy place to get
-  // subtly wrong, and every fix here kept uncovering another case it
-  // didn't handle.
-  //
-  // Rather than keep extending a homegrown implementation, tool-radius
-  // and pocket-ring offsetting now goes through ClipperLib (Angus
-  // Johnson's Clipper, the same offsetting engine behind most browser-
-  // based CAM/laser-cutting tools), loaded from a CDN <script> tag in
-  // index.html exactly like Decimal.js already is -- see clipperOffset
-  // below for the actual call. Clipper only works on plain integer-
-  // scaled polylines (no native arc primitive), so every contour is
-  // tessellated to a polyline before offsetting (the same tessellation
-  // DXF export already relies on -- see Geo.tessellateContour) and the
-  // output is plain G1 motion throughout; this drops the earlier G2/G3
-  // arc-fitting entirely. Re-fitting arcs onto Clipper's own output is a
-  // reasonable follow-up once the underlying offset geometry itself is
-  // solid, which is the immediate problem this replaces.
+  // Offsetting normally goes through cavalier-contours, which keeps arcs
+  // as arcs (see cavalierRings / buildShapePaths). ClipperLib is the
+  // fallback when cavalier is unavailable, throws, or returns nothing
+  // (e.g. a slot exactly as wide as the cutter). Clipper only works on
+  // integer-scaled polylines, so contours are tessellated first (the
+  // same tessellation DXF export uses -- see Geo.tessellateContour) and
+  // arcs are re-fitted on the result afterwards (fitArcMoves).
   const ARC_SEGMENTS_PER_CIRCLE = 96;
 
   // Clipper works in integers; this scales millimeters up before
@@ -92,9 +75,8 @@ const GCodeToolpath = (() => {
   function requireClipperLib(){
     if (typeof ClipperLib === 'undefined') {
       throw new Error(
-        'ClipperLib is not loaded. G-code export needs the ClipperLib <script> tag ' +
-        '(see index.html) for tool-radius offsetting; check that the CDN script tag ' +
-        'loaded successfully (network access, ad blocker, etc).'
+        'ClipperLib is not loaded. G-code export needs vendor/clipper.min.js ' +
+        '(see index.html) for tool-radius offsetting.'
       );
     }
     return ClipperLib;
@@ -165,8 +147,7 @@ const GCodeToolpath = (() => {
   // active panel orientation. Winding direction is left to whatever
   // tessellation produces -- Clipper's own offsetter figures out
   // inside/outside from the polygon's own orientation internally, so
-  // there's no need to normalize to CCW here the way the old hand-rolled
-  // offsetter required.
+  // there's no need to normalize to CCW here.
   function toMachinePolyline(contour, side, boardWidth, boardHeight){
     let pts = Geo.tessellateContour(contour, ARC_SEGMENTS_PER_CIRCLE, true);
     if (side === 'bottom') {
@@ -993,7 +974,6 @@ const GCodeToolpath = (() => {
   }
 
   return {
-    ORIENTATIONS, ARC_SEGMENTS_PER_CIRCLE, clipperOffset, ringArea,
-    toMachinePolyline, toMachineShape, fromMachinePoint, machineExtent, buildToolpaths, buildShapePaths, toolpathMoves, ringGroupMoves, rasterPocketMoves, toMachineDirection,
+    toMachineShape, fromMachinePoint, machineExtent, buildShapePaths, toolpathMoves, ringGroupMoves, rasterPocketMoves, toMachineDirection,
   };
 })();

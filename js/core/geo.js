@@ -21,9 +21,9 @@ const Geo = (() => {
   // arrive here as 29.999999999999996; Decimal.js's decimal (not binary)
   // arithmetic cleans that up to a true "30" before export, so CAD/CAM
   // tools reading the file see round millimeter values instead of noise.
-  // Falls back to plain rounding if Decimal.js failed to load (e.g. no
-  // network on first load with the CDN script) so export still works,
-  // just without the extra cleanup.
+  // Falls back to plain rounding if Decimal.js is not loaded (e.g. the
+  // geometry editor, which doesn't include vendor/decimal.min.js) so
+  // export still works, just without the extra cleanup.
   function cleanRound(value, decimals = 4){
     if (typeof Decimal === 'undefined') {
       const f = Math.pow(10, decimals);
