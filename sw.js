@@ -3,7 +3,7 @@
 // offline) and refreshed in the background when the network is available — the fresh
 // version shows up on the next open. So there is no need to bump the version on every
 // release. Change CACHE_VERSION only to force a cache reset (e.g. files were renamed/removed).
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v7';
 const CACHE = 'dsk-editor-' + CACHE_VERSION;
 
 const PRECACHE = [
@@ -83,8 +83,10 @@ const PRECACHE = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE).then((cache) =>
-      // one by one, so a missing file doesn't break the whole install
-      Promise.all(PRECACHE.map((url) => cache.add(url).catch(() => {})))
+      // one by one, so a missing file doesn't break the whole install;
+      // cache: 'reload' bypasses the browser's HTTP cache so a new cache
+      // version never gets filled with stale copies
+      Promise.all(PRECACHE.map((url) => cache.add(new Request(url, { cache: 'reload' })).catch(() => {})))
     ).then(() => self.skipWaiting())
   );
 });
