@@ -43,6 +43,7 @@ const PRECACHE = [
   "js/elements/tray.js",
   "js/elements/underframe.js",
   "js/elements/usb-charger.js",
+  "js/elements/usb-hub.js",
   "js/elements/wireless-charger.js",
   "js/export/dxf.js",
   "js/export/gcode-arcs.js",

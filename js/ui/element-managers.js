@@ -175,6 +175,19 @@
     cableTargetLabel: 'Кабель-канал'
   });
 
+  // USB-C hub: end-mounted like the USB charger above, same position
+  // defaults (follows the underframe's horizontal inset + 220mm).
+  // TODO: no cableTargetLabel yet, since its channel isn't wired up
+  // (see the cableNode comment in usb-hub.js).
+  const usbHubMgr = UI.createEmbeddableManager({
+    key: 'usbHubs', label: 'USB-C хабы', addLabel: 'Добавить USB-C хаб',
+    defaults: {
+      anchor: 'bottomRight',
+      insetX: (inst, p) => (p.underframeInsetH || 0) + 220,
+      insetY: 0
+    }
+  });
+
   // Top notches (T-slot / rectangular cutouts milled into the tabletop's
   // own top edge) — see the topNotchMgr declaration near the top of this
   // file, right after the comment block, and its own entry in
@@ -241,6 +254,7 @@
     { key: 'trays', mgr: trayMgr },
     { key: 'pullouts', mgr: pulloutMgr },
     { key: 'usbChargers', mgr: usbChargerMgr },
+    { key: 'usbHubs', mgr: usbHubMgr },
     { key: 'cablePockets', mgr: cablePocketMgr },
   ];
 })();

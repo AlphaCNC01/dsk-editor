@@ -176,6 +176,12 @@ const Layers = (() => {
     style: { stroke: '#e0a84a', fillOpacity: 0, dashed: true },
     machining: { side: 'bottom', depth: 6, depthAnchor: 'center', millType: 'pocket', entry: 'spiral' } },
 
+  // USB-C hub pocket (js/elements/usb-hub.js).
+  // TODO: machining (depth etc.) not decided yet. Without `machining`
+  // the layer is drawn and exported to DXF/SVG/PNG but not milled.
+  USB_HUB_POCKET: { name: 'USB_HUB_POCKET', color: 4,
+    style: { stroke: '#e0a84a', fillOpacity: 0, dashed: true } },
+
   EMBEDED_USB_POCKET:  { name: 'EMBEDED_USB_POCKET',  color: 4,
     style: { stroke: '#e0a84a', fillOpacity: 0, dashed: true },
     machining: { side: 'bottom', depth: 12, depthAnchor: 'center', millType: 'pocket', entry: 'spiral' } },
