@@ -119,5 +119,20 @@ const PULT_VARIANTS = registerSimpleEmbeddable({
         ...Holes.at(48.75, 20, 'B'),
       ],
     },
+    x2dmPro: {
+      sku: 'X2DM-PRO',
+      label: 'Пульт X2DM-PRO',
+      supplierSku: 'CTRL-PLUS02-X2DM-PRO-BLACK',
+      supplierMark: '',
+      parts: [
+        // 128x29 flat mounting plate above the tabletop edge
+        { verts: [{x:-64.0,y:0.0,bulge:0},{x:64.0,y:0.0,bulge:0},{x:64.0,y:29.0,bulge:0},{x:-64.0,y:29.0,bulge:0}], layer: 'PHYSICAL' },
+        // 128x18 angled button strip below the edge (47mm total depth)
+        { verts: [{x:-64.0,y:-18.0,bulge:0},{x:64.0,y:-18.0,bulge:0},{x:64.0,y:0.0,bulge:0},{x:-64.0,y:0.0,bulge:0}], layer: 'PHYSICAL' },
+        // Ø4 slots (9.2mm travel), 97.6mm apart: one hole at each slot's centre
+        ...Holes.at(-48.8, 19.8, 'B'),
+        ...Holes.at(48.8, 19.8, 'B'),
+      ],
+    },
   },
 });
