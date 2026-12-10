@@ -4,7 +4,7 @@
 // and a target node ({x, y, dir}, world space, `dir` one of the 4 axis
 // directions), builds the groove contour connecting them:
 //   source -> fixed stub -> diagonal/jog middle run -> fixed stub -> target
-// See the "Cable channels" element (js/elements/cable-channels.js) for how
+// See the "Cable channels" element (js/elements/logic/cable-channels.js) for how
 // sources/targets are picked. Only depends on Geo.
 // ============================================================================
 const Routing = (() => {

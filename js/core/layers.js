@@ -105,7 +105,7 @@ const Layers = (() => {
   // written to DXF/SVG/PNG — they exist only so the G-code export can cut
   // the tabletop the way the shop does it, which differs from how it is
   // drawn: the silhouette is cut WITHOUT the T-slot, and the T-slot is cut
-  // afterwards in two parts (see js/elements/tabletop.js).
+  // afterwards in two parts (see js/elements/logic/tabletop.js).
   //   OUTLINE_CNC  — the silhouette with the T-slot notches closed
   //   TSLOT_ENTRY  — the T-slot's stem (plus a bit of the base): cleared
   //                  by a raster in two depth stages, entered from the air
@@ -140,7 +140,7 @@ const Layers = (() => {
     style: { stroke: '#808080', fillOpacity: 0 } },
 
   // mounting holes — two fastener sizes (see Holes.KINDS in
-  // js/elements/hole.js), each with its own through-hole and counterbore
+  // js/core/holes.js), each with its own through-hole and counterbore
   // layer so a CAM tool can isolate cut paths per size without
   // inspecting geometry. depth/machining are placeholders (same as
   // before) pending real tool/production numbers.

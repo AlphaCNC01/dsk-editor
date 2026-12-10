@@ -36,11 +36,9 @@
   // manager below.
 
   // ---------- Element managers ----------
-  // Every element below is declared in the ORDER its section should
-  // appear in the controls panel — with no static HTML for any of them
-  // (see UI.ensureElementSection, called internally by
-  // UI.createEmbeddableManager) — the panel's own visual order comes
-  // purely from this declaration order, top to bottom.
+  // No static HTML for any of these sections (see UI.ensureElementSection,
+  // called internally by UI.createEmbeddableManager). Their panel order is
+  // set at the end of this file: the order of the element data files.
   // Top notches (T-slot / rectangular cutouts milled into the tabletop's
   // own top edge — see tabletop.js's buildTopNotchCorners): a plain
   // instance list, NOT built on createEmbeddableManager, since these
@@ -122,16 +120,9 @@
     cableTargetLabel: 'Кабель-канал'
   });
 
-  const outletBlockMgr = UI.createEmbeddableManager({
-    key: 'outletBlocks', label: 'Блоки розеток', addLabel: 'Добавить блок розеток',
-    defaults: { anchor: 'topLeft', insetX: 300, insetY: 115 }
-  });
-
-  const phoneStandMgr = UI.createEmbeddableManager({
-    key: 'phoneStands', label: 'Подставки для телефона', addLabel: 'Добавить подставку',
-    defaults: { anchor: 'topRight', insetX: 225, insetY: 105 },
-    dimensionsDefault: false
-  });
+  // Outlet blocks and phone stands have no hand-written manager: their
+  // section comes from the `ui` block of their data file (see the
+  // auto-created managers at the end of this file).
 
   // Tray: same anchor-based insetX/insetY as every other element above —
   // default anchor is the top edge, where insetY is the inward distance
@@ -229,7 +220,7 @@
     },
     typeSelector: {
       label: 'Тип выемки',
-      options: optionsFromVariants(CABLE_POCKET_VARIANTS)
+      options: optionsFromVariants(Elements.def('cablePocket').variants)
     },
     dimensionsDefault: false
   });
@@ -249,12 +240,35 @@
     { key: 'topNotches', mgr: topNotchMgr },
     { key: 'pults', mgr: pultMgr },
     { key: 'chargers', mgr: chargerMgr },
-    { key: 'outletBlocks', mgr: outletBlockMgr },
-    { key: 'phoneStands', mgr: phoneStandMgr },
     { key: 'trays', mgr: trayMgr },
     { key: 'pullouts', mgr: pulloutMgr },
     { key: 'usbChargers', mgr: usbChargerMgr },
     { key: 'usbHubs', mgr: usbHubMgr },
     { key: 'cablePockets', mgr: cablePocketMgr },
   ];
+
+  // ---------- Managers from element data ----------
+  // An element whose data file has a `ui` block and no hand-written
+  // manager above gets one here, in data-file order: a new simple element
+  // needs nothing in this file. Hand-written managers are for elements
+  // whose defaults are functions of other params (follow the underframe,
+  // the tray, ...) or that are cable-channel sources.
+  for (const def of Elements.allDefs()) {
+    if (!def.paramsKey || !def.ui) continue;
+    if (UI.ELEMENT_MANAGERS.some(m => m.key === def.paramsKey)) continue;
+    const mgr = UI.createEmbeddableManager({ key: def.paramsKey, ...def.ui });
+    UI.ELEMENT_MANAGERS.push({ key: def.paramsKey, mgr });
+  }
+
+  // Panel order of the element sections: the order of the data files in
+  // index.html (the elements:begin block), right after the top-notch
+  // section, whether a section's manager is hand-written or automatic.
+  let prev = document.getElementById('topNotchesList').closest('fieldset');
+  for (const def of Elements.allDefs()) {
+    const list = def.paramsKey && document.getElementById(`${def.paramsKey}List`);
+    if (!list) continue;
+    const section = list.closest('fieldset');
+    prev.after(section);
+    prev = section;
+  }
 })();

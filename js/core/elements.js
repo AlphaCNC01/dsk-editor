@@ -18,8 +18,24 @@
 // ============================================================================
 const Elements = (() => {
   const registry = [];
-  function register(element){ registry.push(element); }
+  // `opts.after`: insert right after the element with that id instead of
+  // at the end (registration order = drawing and dimensioning order).
+  function register(element, opts = {}){
+    const i = opts.after ? registry.findIndex(e => e.id === opts.after) : -1;
+    if (i >= 0) registry.splice(i + 1, 0, element);
+    else registry.push(element);
+  }
   function all(){ return registry; }
+
+  // Element definitions (data files, see defineElement below), by id, in
+  // load order.
+  const defs = new Map();
+  function define(def){
+    if (defs.has(def.id)) throw new Error(`Element "${def.id}" is defined twice`);
+    defs.set(def.id, def);
+  }
+  function def(id){ return defs.get(id); }
+  function allDefs(){ return [...defs.values()]; }
 
   // Resolves an anchor + offset into an absolute point, given the
   // tabletop's bounding box. `anchor` is one of: 'left','right','top',
@@ -104,7 +120,7 @@ const Elements = (() => {
     };
   }
 
-  return { register, all, resolveAnchor, resolveInset, insetsForPoint, ANCHOR_INSET };
+  return { register, all, define, def, allDefs, resolveAnchor, resolveInset, insetsForPoint, ANCHOR_INSET };
 })();
 
 // Resolves one embeddable instance's world placement (center + rotation +
@@ -206,4 +222,46 @@ function registerSimpleEmbeddable({ id, paramsKey, variants, defaultVariant }){
   // can build the type selector and the new-instance default on its own.
   Elements.register({ id, paramsKey, buildContours, VARIANTS: variants, defaultVariant });
   return variants;
+}
+
+// ============================================================================
+// defineElement — an element file is pure data: one defineElement({...})
+// call, written so the geometry editor can rewrite the whole file (see
+// js/core/element-file.js for the exact format and js/elements/GUIDE.md).
+//
+//   {
+//     id, paramsKey?, defaultVariant, notes?,
+//     ui?: { label, addLabel, defaults: { anchor, insetX, insetY }, dimensionsDefault? },
+//     variants: { key: { sku, label, supplierSku, supplierMark, notes?,
+//                        cableNode?, ...other data, shapes: [...] } },
+//   }
+//
+// Each variant's `shapes` (see js/core/shapes.js) are expanded into
+// `parts` here, once, at load time; `parts` is attached non-enumerable so
+// it is never written back into the file. With `paramsKey` the element is
+// a regular embeddable (registerSimpleEmbeddable). Without it the file only
+// stores data, and a separate logic file registers the element's own
+// buildContours reading Elements.def(id) (the underframe works this way).
+// `ui` lets the app create the element's UI section by itself when
+// js/ui/element-managers.js has no hand-written manager for its paramsKey.
+// ============================================================================
+function defineElement(def){
+  if (!def || !def.id || !def.variants) throw new Error('defineElement: id and variants are required');
+  for (const [key, variant] of Object.entries(def.variants)) {
+    if (!Array.isArray(variant.shapes)) throw new Error(`defineElement ${def.id}/${key}: no shapes`);
+    Object.defineProperty(variant, 'parts', {
+      value: Shapes.toParts(variant.shapes), enumerable: false, configurable: true, writable: true,
+    });
+  }
+  // Which file defined it: the editor saves back to the same file.
+  const script = typeof document !== 'undefined' && document.currentScript;
+  Object.defineProperty(def, 'file', {
+    value: script ? script.getAttribute('src').replace(/^(\.\.\/)+/, '') : null,
+    enumerable: false, configurable: true, writable: true,
+  });
+  Elements.define(def);
+  if (def.paramsKey) {
+    registerSimpleEmbeddable({ id: def.id, paramsKey: def.paramsKey, variants: def.variants, defaultVariant: def.defaultVariant });
+  }
+  return def.variants;
 }
