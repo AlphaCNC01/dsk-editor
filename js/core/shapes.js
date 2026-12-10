@@ -90,17 +90,37 @@ const Shapes = (() => {
     return out;
   }
 
-  // Bounding box of a set of parts or shapes, arcs included.
+  // Exact bounding box of a set of parts, arcs included: an arc adds its
+  // end points plus every axis-extreme point (0/90/180/270 degrees) its
+  // sweep passes through.
   function partsBounds(parts){
     let b = null;
-    for (const { verts } of parts) {
-      for (const p of Geo.tessellateContour(verts, 72)) {
-        if (!b) b = { minX: p.x, minY: p.y, maxX: p.x, maxY: p.y };
-        else {
-          b.minX = Math.min(b.minX, p.x); b.maxX = Math.max(b.maxX, p.x);
-          b.minY = Math.min(b.minY, p.y); b.maxY = Math.max(b.maxY, p.y);
-        }
+    const add = (x, y) => {
+      if (!b) b = { minX: x, minY: y, maxX: x, maxY: y };
+      else {
+        b.minX = Math.min(b.minX, x); b.maxX = Math.max(b.maxX, x);
+        b.minY = Math.min(b.minY, y); b.maxY = Math.max(b.maxY, y);
       }
+    };
+    const TAU = 2 * Math.PI;
+    for (const { verts } of parts) {
+      verts.forEach((p, i) => {
+        add(p.x, p.y);
+        const bulge = p.bulge || 0;
+        const q = verts[(i + 1) % verts.length];
+        const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy);
+        if (Math.abs(bulge) < 1e-12 || d < 1e-12) return;
+        // centre: chord middle + left normal * d(1-b^2)/(4b)
+        const s = d * (1 - bulge * bulge) / (4 * bulge);
+        const cx = (p.x + q.x) / 2 - (dy / d) * s, cy = (p.y + q.y) / 2 + (dx / d) * s;
+        const r = Math.hypot(p.x - cx, p.y - cy);
+        const a1 = Math.atan2(p.y - cy, p.x - cx), sweep = 4 * Math.atan(bulge);
+        for (let k = 0; k < 4; k++) {
+          const a = k * Math.PI / 2;
+          const along = sweep > 0 ? ((a - a1) % TAU + TAU) % TAU : ((a1 - a) % TAU + TAU) % TAU;
+          if (along <= Math.abs(sweep)) add(cx + r * Math.cos(a), cy + r * Math.sin(a));
+        }
+      });
     }
     return b;
   }

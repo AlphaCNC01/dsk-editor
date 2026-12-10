@@ -3,7 +3,7 @@
 // offline) and refreshed in the background when the network is available — the fresh
 // version shows up on the next open. So there is no need to bump the version on every
 // release. Change CACHE_VERSION only to force a cache reset (e.g. files were renamed/removed).
-const CACHE_VERSION = 'v8';
+const CACHE_VERSION = 'v9';
 const CACHE = 'dsk-editor-' + CACHE_VERSION;
 
 const PRECACHE = [
@@ -13,16 +13,18 @@ const PRECACHE = [
   "css/styles.css",
   "favicon.svg",
   "geometry-editor/index.html",
-  "geometry-editor/js/contour-list.js",
-  "geometry-editor/js/editor-state.js",
+  "geometry-editor/js/canvas.js",
+  "geometry-editor/js/doc.js",
+  "geometry-editor/js/library.js",
   "geometry-editor/js/main.js",
-  "geometry-editor/js/registry.js",
-  "geometry-editor/js/render.js",
-  "geometry-editor/js/resize.js",
-  "geometry-editor/js/save.js",
+  "geometry-editor/js/ops.js",
+  "geometry-editor/js/panels.js",
+  "geometry-editor/js/project-fs.js",
+  "geometry-editor/js/shape-ops.js",
+  "geometry-editor/js/snap.js",
   "geometry-editor/js/svg-import.js",
-  "geometry-editor/js/transform.js",
-  "geometry-editor/js/ui-shim.js",
+  "geometry-editor/js/tools.js",
+  "geometry-editor/js/viewport.js",
   "geometry-editor/styles.css",
   "icons/icon-192.png",
   "icons/icon-512.png",

@@ -1,256 +1,143 @@
-/* ============================================================================
-   This file is loaded AFTER ../css/styles.css (the real dsk-editor
-   stylesheet) and only adds what that file doesn't already have — it
-   reuses --bg/--panel/--ink/--accent/--mono etc. and existing classes like
-   .field, .btn-secondary, .btn-icon, fieldset/legend, #preview, #stage,
-   #zoomControls/.zoom-btn directly from it rather than redefining them.
-   ============================================================================ */
+/* Geometry editor — same palette as the app (css/styles.css). */
+:root{
+  --bg:#14181c; --panel:#1b2126; --panel-2:#20272d; --line:#2c363d; --grid:#1d2429; --grid-major:#27323a;
+  --ink:#dfe6ea; --ink-dim:#7d8b93; --accent:#ff8a3d; --accent-dim:#8a4d24; --sel:#4fc3ff; --err:#ff6b6b;
+  --mono:'JetBrains Mono','SF Mono',Consolas,monospace; --sans:'Inter',-apple-system,'Segoe UI',sans-serif;
+}
+*{ box-sizing:border-box; }
+html,body{ margin:0; height:100vh; overflow:hidden; background:var(--bg); color:var(--ink); font:13px var(--sans); }
+body{ display:grid; grid-template-rows:auto 1fr; }
+button,input,select,textarea{ font:inherit; color:inherit; }
+[hidden]{ display:none !important; }
 
-/* Belt-and-suspenders against the whole page scrolling: even though
-   #app is sized to exactly 100vh below, any inner element that overflows
-   its own grid/flex cell (long contour lists, a tall picker bar row-wrap,
-   etc.) could otherwise still push html/body taller than the viewport,
-   making the ENTIRE page scroll together — preview, top bars and all.
-   Pinning html/body to the viewport and hiding overflow here means any
-   such overflow is forced to stay contained inside whichever inner panel
-   caused it (see #sideCol's own overflow-y below), not leak out to the
-   page. */
-html, body{
-  height:100vh;
-  overflow:hidden;
+/* ---------- Top bar ---------- */
+#topBar{ display:flex; align-items:center; gap:8px; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:nowrap; min-width:0; overflow:hidden; }
+.brand{ font:600 11px var(--mono); letter-spacing:.14em; color:var(--accent); margin-right:8px; }
+.pick{ display:flex; align-items:center; gap:6px; color:var(--ink-dim); font-size:12px; min-width:0; flex:0 1 auto; }
+.pick select{ max-width:260px; min-width:90px; }
+#folderBtn{ overflow:hidden; text-overflow:ellipsis; max-width:240px; flex:0 1 auto; }
+.spacer{ flex:1; }
+select,input[type=text],textarea,input:not([type]){
+  background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:4px 6px; min-width:0;
 }
+select:focus,input:focus,textarea:focus{ outline:none; border-color:var(--accent-dim); }
+textarea{ resize:vertical; width:100%; }
+.mono{ font-family:var(--mono); font-size:12px; }
+.btn{ background:var(--panel-2); border:1px solid var(--line); border-radius:4px; padding:4px 10px; cursor:pointer; white-space:nowrap; }
+.btn:hover{ border-color:var(--ink-dim); }
+.btn:disabled{ opacity:.5; cursor:default; }
+.btn.primary{ border-color:var(--accent-dim); color:var(--accent); }
+.btn.primary.dirty{ background:var(--accent); color:#111; border-color:var(--accent); }
+.btn.warn{ color:var(--accent); }
+#tabs{ display:flex; margin-left:10px; border:1px solid var(--line); border-radius:4px; overflow:hidden; }
+.tab{ background:none; border:0; padding:4px 14px; cursor:pointer; color:var(--ink-dim); }
+.tab.active{ background:var(--panel-2); color:var(--ink); box-shadow:inset 0 -2px var(--accent); }
 
-/* Top-level layout: TWO COLUMNS — main column (picker bar, transform bar,
-   preview stacked) on the left, sideCol spanning the FULL viewport height
-   on the right. This replaces the earlier rows-then-nested-row-split
-   layout, where sideCol only occupied the preview's row and picker/
-   transform bars ran the full window width above it. */
-#app{
-  display:grid;
-  /* Right column's width lives in a CSS variable so the resize handle
-     (js/resize.js) can adjust it by writing to this variable rather than
-     rewriting the whole grid-template-columns rule — the drag handle
-     itself sits in the 3rd column below. */
-  --side-col-width: 380px;
-  grid-template-columns: 1fr 6px var(--side-col-width);
-  height:100vh;
-}
-#mainCol{
-  display:grid;
-  grid-template-rows: auto auto 1fr;
-  min-width:0;
-  min-height:0;
-  overflow:hidden;
-}
-@media (max-width: 900px){
-  #app{ grid-template-columns: 1fr; grid-template-rows: 1fr 40vh; }
-  #resizeHandle{ display:none; }
-  #mainCol{ min-height:0; }
-}
+/* ---------- Layout ---------- */
+#workspace{ display:grid; grid-template-columns:44px 1fr 360px; min-height:0; }
+#toolBar{ background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column; gap:4px; padding:6px 4px; }
+.tool{ width:36px; height:36px; border:1px solid transparent; border-radius:5px; background:none; cursor:pointer; padding:7px; }
+.tool svg{ width:100%; height:100%; fill:none; stroke:var(--ink); stroke-width:1.4; stroke-linejoin:round; }
+.tool[data-tool=select] svg path{ fill:var(--ink); }
+.tool:hover{ background:var(--panel-2); }
+.tool.active{ background:var(--panel-2); border-color:var(--accent-dim); }
+.tool.active svg{ stroke:var(--accent); }
+.tool.active[data-tool=select] svg path{ fill:var(--accent); }
 
-/* ---------- Drag handle between mainCol and sideCol — lets the side
-   column's width be adjusted by dragging, writing the result into #app's
-   own --side-col-width variable (see #app above) rather than any fixed
-   width. A thin visual line at rest, widens on hover so it's easy to
-   grab without being visually heavy the rest of the time. ---------- */
-#resizeHandle{
-  cursor:col-resize;
-  background:var(--line);
-  position:relative;
-}
-#resizeHandle:hover, #resizeHandle.dragging{ background:var(--accent); }
-#resizeHandle::before{
-  /* Wider invisible hit area than the visible 6px line, so the handle is
-     comfortably grabbable without needing the visible line itself to be
-     thick (which would look heavy at rest). */
-  content:'';
-  position:absolute; top:0; bottom:0; left:-4px; right:-4px;
-}
+#stageCol{ display:grid; grid-template-rows:auto 1fr auto; min-width:0; min-height:0; }
+#toolOptions{ display:flex; align-items:center; gap:14px; padding:5px 10px; background:var(--panel); border-bottom:1px solid var(--line); font-size:12px; color:var(--ink-dim); }
+.tname{ color:var(--ink); font-weight:600; min-width:96px; }
+.opt{ display:flex; align-items:center; gap:5px; }
+.num{ width:64px; font-family:var(--mono); font-size:12px; text-align:right; }
+#stage{ position:relative; min-height:0; overflow:hidden; background:var(--bg); }
+#canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; cursor:crosshair; touch-action:none; }
+#canvas[data-tool=select]{ cursor:default; }
+#canvas.space{ cursor:grab; } #canvas.panning{ cursor:grabbing; }
+#zoomBox{ position:absolute; right:10px; bottom:10px; display:flex; gap:4px; }
+#statusBar{ display:flex; gap:16px; padding:4px 10px; background:var(--panel); border-top:1px solid var(--line); font:11px var(--mono); color:var(--ink-dim); white-space:nowrap; overflow:hidden; }
+#cursorPos{ min-width:170px; color:var(--ink); }
+#statusMsg{ overflow:hidden; text-overflow:ellipsis; color:var(--accent); }
+#statusMsg.err{ color:var(--err); }
+.keys{ opacity:.7; }
 
-/* ---------- Top picker bar ---------- */
-#pickerBar{
-  display:flex;
-  align-items:center;
-  gap:14px;
-  padding:10px 16px;
-  border-bottom:1px solid var(--line);
-  background:var(--panel);
-  flex-wrap:wrap;
-}
-#pickerBar .brand{
-  font-family:var(--mono);
-  font-weight:700;
-  letter-spacing:.04em;
-  color:var(--accent);
-  font-size:13px;
-  white-space:nowrap;
-}
-#pickerBar .field-inline{
-  display:flex; align-items:center; gap:6px;
-}
-#pickerBar .field-inline label{
-  font-size:12px; color:var(--ink-dim); white-space:nowrap;
-}
-#pickerBar select{
-  background:var(--bg);
-  border:1px solid var(--line);
-  border-radius:5px;
-  color:var(--ink);
-  font-family:var(--mono);
-  font-size:12.5px;
-  padding:6px 8px;
-}
-#pickerBar .spacer{ flex:1; }
+/* ---------- Canvas content ---------- */
+.grid-minor{ stroke:var(--grid); stroke-width:1; fill:none; }
+.grid-major{ stroke:var(--grid-major); stroke-width:1; fill:none; }
+.axis-x{ stroke:#6b3b3b; stroke-width:1; } .axis-y{ stroke:#3b6b45; stroke-width:1; }
+.shape{ vector-effect:non-scaling-stroke; stroke-width:1.5px; fill-opacity:.07; }
+.shape.dashed{ stroke-dasharray:6 4; }
+.shape.unknown{ stroke-dasharray:2 3; }
+.shape-sel{ vector-effect:non-scaling-stroke; stroke:var(--sel); stroke-width:2.5px; fill:var(--sel); fill-opacity:.08; pointer-events:none; }
+.cable-node{ vector-effect:non-scaling-stroke; stroke:#e0a84a; stroke-width:2px; fill:#e0a84a; }
+#vpWorld{ pointer-events:none; }
+.handle{ fill:var(--bg); stroke:var(--sel); stroke-width:1.5; }
+.handle.active{ fill:var(--sel); }
+.handle-insert{ fill:var(--sel); opacity:.55; }
+.snap{ fill:none; stroke:#ffd54a; stroke-width:1.6; }
+.snap.grid{ fill:#ffd54a; stroke:none; opacity:.8; }
+.frame{ fill:rgba(79,195,255,.08); stroke:var(--sel); stroke-width:1; }
+.frame.crossing{ fill:rgba(77,220,120,.08); stroke:#4ddc78; stroke-dasharray:4 3; }
+.ghost{ fill:var(--accent); fill-opacity:.08; stroke:var(--accent); stroke-width:1.5; stroke-dasharray:5 3; }
+.ghost-line{ fill:none; stroke:var(--accent); stroke-width:1.5; }
+.measure{ stroke:#ffd54a; stroke-width:1.5; } .measure-dim{ fill:none; stroke:#ffd54a; stroke-width:1; stroke-dasharray:3 3; opacity:.6; }
+.tip rect{ fill:rgba(20,24,28,.92); stroke:var(--line); }
+.tip text{ fill:var(--ink); font:11px var(--mono); }
 
-/* ---------- Transform toolbar (below picker bar, above the preview).
-   Wraps into 2-3 rows rather than staying single-row — the origin-grid
-   (3x3 buttons) is already several lines tall, so a wide single-row
-   toolbar wastes horizontal space fighting that height; letting offset/
-   rotate/mirror/scope wrap naturally alongside it reads better. ---------- */
-#transformBar{
-  display:flex;
-  align-items:center;
-  gap:12px 20px;
-  padding:10px 16px;
-  border-bottom:1px solid var(--line);
-  background:var(--panel);
-  flex-wrap:wrap;
-  font-size:12px;
-}
-#transformBar .group{ display:flex; align-items:center; gap:6px; }
-#transformBar label{ color:var(--ink-dim); white-space:nowrap; }
-#transformBar input[type=number]{
-  width:70px;
-  background:var(--bg);
-  border:1px solid var(--line);
-  border-radius:5px;
-  color:var(--ink);
-  font-family:var(--mono);
-  font-size:12.5px;
-  padding:5px 7px;
-}
-#transformBar .btn-mini{
-  background:var(--panel-2);
-  color:var(--ink);
-  border:1px solid var(--line);
-  border-radius:5px;
-  padding:5px 9px;
-  font-size:11.5px;
-  font-family:var(--mono);
-  cursor:pointer;
-  white-space:nowrap;
-}
-#transformBar .btn-mini:hover{ border-color:var(--accent); color:var(--accent); }
-#transformBar #previewMeta{ flex-basis:100%; text-align:right; }
+/* ---------- Code pane ---------- */
+#codePane{ position:absolute; inset:0; display:grid; grid-template-rows:1fr auto; }
+#codePane .CodeMirror{ height:100%; font:12.5px/1.5 var(--mono); }
+#codeError{ color:var(--err); font:12px var(--mono); padding:0 10px; background:var(--panel); }
+#codeError:not(:empty){ padding:6px 10px; }
 
-.origin-grid{
-  display:grid;
-  grid-template-columns:repeat(3, 22px);
-  grid-template-rows:repeat(3, 22px);
-  gap:2px;
-}
-.origin-grid button{
-  background:var(--panel-2);
-  color:var(--ink-dim);
-  border:1px solid var(--line);
-  border-radius:3px;
-  cursor:pointer;
-  font-size:11px;
-  padding:0;
-}
-.origin-grid button:hover{ border-color:var(--accent); color:var(--accent); }
+/* ---------- Side column ---------- */
+#sideCol{ background:var(--panel); border-left:1px solid var(--line); overflow-y:auto; min-height:0; }
+details{ border-bottom:1px solid var(--line); }
+summary{ padding:8px 12px; cursor:pointer; font:600 11px var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--ink-dim); user-select:none; }
+summary:hover{ color:var(--ink); }
+.panel{ padding:0 12px 12px; display:flex; flex-direction:column; gap:8px; }
+.list{ max-height:260px; overflow-y:auto; padding-bottom:6px; }
+.list .row{ display:flex; align-items:center; gap:8px; padding:3px 12px; cursor:pointer; font-size:12px; }
+.list .row:hover{ background:var(--panel-2); }
+.list .row.sel{ background:#1c3442; }
+.list .n{ width:20px; color:var(--ink-dim); font:11px var(--mono); text-align:right; }
+.list .t{ width:60px; color:var(--ink-dim); }
+.list .name{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--mono); }
+.list .sum{ color:var(--ink-dim); font:11px var(--mono); }
+.dot{ width:9px; height:9px; border-radius:50%; flex:none; display:inline-block; }
+.empty{ color:var(--ink-dim); padding:4px 0; font-size:12px; }
+.list .empty{ padding:4px 12px; }
+.hint{ color:var(--ink-dim); font-size:11px; line-height:1.45; }
+.ptitle{ font-weight:600; }
+.f{ display:flex; flex-direction:column; gap:3px; font-size:11px; color:var(--ink-dim); }
+.f input,.f select,.f textarea{ color:var(--ink); font-size:12px; }
+.f .num{ width:100%; }
+.f.inline{ flex-direction:row; align-items:center; gap:4px; }
+.f.inline .num{ width:52px; }
+.grid2{ display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:end; }
+.row-btns{ display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+.row-btns .btn{ padding:3px 8px; }
+.row-btns .lbl{ font-size:11px; color:var(--ink-dim); }
+.sub{ font-size:11px; color:var(--ink-dim); margin-top:6px; border-top:1px solid var(--line); padding-top:8px; }
+.chk{ display:flex; align-items:center; gap:5px; font-size:12px; color:var(--ink-dim); }
+.origin-grid{ display:grid; grid-template-columns:repeat(3, 26px); gap:3px; }
+.origin-grid .btn{ padding:2px 0; }
+.row-btns .hint{ flex:1; min-width:150px; }
+.vtable{ max-height:240px; overflow-y:auto; border:1px solid var(--line); border-radius:4px; }
+.vtable table{ width:100%; border-collapse:collapse; }
+.vtable th{ position:sticky; top:0; background:var(--panel-2); font:600 11px var(--mono); color:var(--ink-dim); padding:3px; }
+.vtable td{ padding:1px 2px; }
+.vtable td.n{ color:var(--ink-dim); font:11px var(--mono); text-align:right; cursor:pointer; padding-right:5px; }
+.vtable tr.sel td{ background:#1c3442; }
+.vtable .num{ width:100%; border-color:transparent; background:none; }
+.vtable .num:focus{ border-color:var(--accent-dim); background:var(--bg); }
+.layer{ display:grid; grid-template-columns:auto auto 1fr; gap:2px 6px; align-items:center; font:12px var(--mono); }
+.layer small{ grid-column:3; color:var(--ink-dim); font:10px var(--sans); }
+.layer.unused{ opacity:.55; }
 
-/* ---------- Preview pane: reuses #preview/#stage/#zoomControls/.zoom-btn
-   from ../css/styles.css as-is. Only the status/info overlay text below
-   is new. ---------- */
-#status{
-  position:absolute; bottom:16px; left:20px;
-  font-family:var(--mono); font-size:11px; color:var(--ink-dim);
-}
-#status.error{ color:#e05a5a; }
-#previewInfoBar{
-  position:absolute; top:16px; left:20px;
-  font-family:var(--mono); font-size:11px; color:var(--ink-dim);
-  line-height:1.7;
-}
-#previewInfoBar b{ color:var(--ink); }
-
-.origin-marker{ fill:var(--accent); }
-.shape-path{ cursor:pointer; }
-.shape-path:hover{ opacity:.7; }
-.shape-path.selected{ stroke-width:3 !important; filter:drop-shadow(0 0 3px var(--accent)); }
-
-/* Side column: sku/label fields, contour list, JSON editor. Its own grid
-   column (see #app above), so it spans the full viewport height
-   regardless of how tall the picker/transform bars in the main column
-   end up being. */
-#sideCol{
-  display:flex;
-  flex-direction:column;
-  min-height:0;
-  min-width:0;
-  overflow-y:auto;
-  overflow-x:hidden;
-  border-left:1px solid var(--line);
-  background:var(--panel);
-  padding:16px 16px 16px;
-}
-#sideCol fieldset{ margin-bottom:14px; flex:none; }
-#sideCol #metaFieldset, #sideCol fieldset{ overflow:visible; }
-
-/* jsonEditorHost sits directly in #sideCol (no wrapping fieldset/legend —
-   a labeled box here just ate into an already-narrow column's width for
-   no benefit) and takes all LEFTOVER vertical space, so the code pane is
-   always "the rest of the column" regardless of how many contours are
-   listed above it. min-width:0 is the actual fix for horizontal overflow
-   leaking out to #sideCol: a flex child's default min-width is `auto`,
-   which refuses to shrink below its content's own intrinsic width — a
-   long unwrapped JSON line would otherwise force jsonEditorHost (and so
-   #sideCol) wider than the column, making the WHOLE column scroll
-   sideways instead of just the code pane internally. */
-#jsonEditorHost{
-  flex:1 1 auto;
-  min-height:160px;
-  min-width:0;
-  border:1px solid var(--line);
-  border-radius:6px;
-  overflow:hidden;
-}
-#jsonError{
-  font-family:var(--mono);
-  font-size:11px;
-  color:#e05a5a;
-  margin-top:6px;
-  min-height:14px;
-  flex:none;
-}
-
-.pill{
-  font-family:var(--mono);
-  font-size:10.5px;
-  padding:2px 8px;
-  border-radius:10px;
-  background:var(--panel-2);
-  border:1px solid var(--line);
-  color:var(--ink-dim);
-  display:inline-block;
-}
-.pill.new{ border-color:#4cc97c; color:#4cc97c; }
-
-/* ---------- CodeMirror (JSON pane) — fills #jsonEditorHost completely.
-   Only sizing/theme-integration rules here; syntax colors come from the
-   'dracula' CodeMirror theme loaded in index.html. ---------- */
-.CodeMirror{
-  height:100%;
-  font-family:var(--mono);
-  font-size:12px;
-  line-height:1.5;
-}
-
-/* Highlights the line a preview click landed on (see main.js's own
-   jumpEditorToSelection) — a background tint rather than a border/outline
-   since CodeMirror line-classes apply to the full-width line background
-   cleanly, without needing to fight the editor's own gutter/wrap layout. */
-.CodeMirror .selected-line{
-  background:var(--panel-2);
-}
+/* ---------- Dialog ---------- */
+dialog{ background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; width:420px; padding:16px 18px; }
+dialog::backdrop{ background:rgba(0,0,0,.5); }
+dialog h3{ margin:0 0 12px; font-size:14px; }
+dialog form{ display:flex; flex-direction:column; gap:10px; }
+dialog menu{ display:flex; justify-content:flex-end; gap:8px; margin:6px 0 0; padding:0; }
+.err{ color:var(--err); font-size:12px; }
