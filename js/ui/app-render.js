@@ -144,7 +144,7 @@
 
     // Build the tabletop's own geometry plus its dimension lines.
     const entries = Drawing.build(p);
-    const dims = Dimensions.build(p);
+    const dims = Dimensions.build(p, entries);
     const allEntries = [...entries, ...dims.entries];
     const svgMarkup = RenderSVG.build(allEntries, p.W, p.H, dims.texts, inputs.woodTint.value, viewMode);
 
@@ -213,7 +213,7 @@
     const p = readParams();
     if (p.W <= 0 || p.H <= 0) { alert('Укажите положительные ширину и высоту.'); return; }
     const entries = Drawing.build(p);
-    const dims = Dimensions.build(p);
+    const dims = Dimensions.build(p, entries);
     ExportDXF.downloadAs([...entries, ...dims.entries], sanitizeFilename(inputs.orderNumber.value), dims.texts);
   }
 
@@ -221,7 +221,7 @@
     const p = readParams();
     if (p.W <= 0 || p.H <= 0) { alert('Укажите положительные ширину и высоту.'); return; }
     const entries = Drawing.build(p);
-    const dims = Dimensions.build(p);
+    const dims = Dimensions.build(p, entries);
     ExportSVG.downloadAs([...entries, ...dims.entries], p.W, p.H, sanitizeFilename(inputs.orderNumber.value), dims.texts);
   }
 
@@ -229,7 +229,7 @@
     const p = readParams();
     if (p.W <= 0 || p.H <= 0) { alert('Укажите положительные ширину и высоту.'); return; }
     const entries = Drawing.build(p);
-    const dims = Dimensions.build(p);
+    const dims = Dimensions.build(p, entries);
     const mainBtn = el('exportMainBtn');
     const originalLabel = mainBtn.textContent;
     mainBtn.disabled = true;

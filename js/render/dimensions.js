@@ -1,312 +1,419 @@
 // ============================================================================
 // Dimensions — draws linear dimension lines (extension lines, a dimension
-// line, inward-pointing arrowheads, and a centered text label) for the
-// tabletop's overall width/height and for each embeddable element's own
-// anchor-relative position. Built from the same plain-line contour
-// primitives as everything else in this app (open, non-filled contours on
-// the DIMENSIONS layer) rather than DXF's native DIMENSION entity — R12
-// doesn't support DIMENSION at all, and every other design choice in this
-// app already favors plain, universally-compatible primitives over
-// format-specific entity types.
+// line, arrowheads and a text label) for the tabletop's overall width/height
+// and for every configurable measurement (notches, underframe insets, each
+// embeddable element's anchor-relative position). Built from the same
+// plain-line contour primitives as everything else in this app (open,
+// non-filled contours on the DIMENSIONS layer) rather than DXF's native
+// DIMENSION entity — R12 doesn't support DIMENSION at all.
+//
+// Layout. Every dimension is first described as a request (what it
+// measures), then placed by one engine that tries candidate positions and
+// keeps the one with the lowest penalty:
+//   - outer dimensions sit outside the tabletop in rows on one side
+//     (bottom/top/left/right), nearest row first, the overall size last
+//     and beyond every other row. Elements that sit ON an edge (a pult,
+//     a cable pocket at the edge) are dimensioned along that edge out
+//     there, like a chain dimension on a workshop drawing;
+//   - inner dimensions (elements inside the tabletop, underframe inset,
+//     notch internals) may slide sideways from their preferred line and
+//     put the label on either side of it.
+// The penalty counts what a reader would trip over: the label lying on
+// drawn geometry (contours, holes) or on another dimension's lines or
+// label or on another element's footprint (it would read as that
+// element's size), the dimension line running along or across geometry,
+// two dimension lines too close in parallel — plus a small cost for
+// straying from the preferred spot, so a free drawing looks as before.
+// The label always sits centered over its dimension line, even when it is
+// wider than the span; a span too short for both arrows gets them outside.
+// Candidates are cheap descriptors scored lazily, best-preference first,
+// against a grid index of the geometry: ~5-25 ms for a full drawing.
 // ============================================================================
 const Dimensions = (() => {
-  const EXT_GAP = 4;        // gap between the dimensioned feature and where its extension line starts
-  const EXT_OVERSHOOT = 4;  // how far the extension line extends past the dimension line itself
-  const ARROW_LEN = 16;      // distance from an arrowhead's tip back to its tail, along the dimension line
+  const EXT_GAP = 4;          // gap between the dimensioned feature and where its extension line starts
+  const EXT_OVERSHOOT = 4;    // how far the extension line extends past the dimension line itself
+  const ARROW_LEN = 16;       // arrowhead tip to tail, along the dimension line
   const ARROW_WIDTH = 6;
-  const TEXT_GAP = 18;       // distance from the dimension line to the text's own geometric CENTER (not its baseline/edge — see dominant-baseline="central" in RenderSVG/ExportSVG and DXF group code 73 in ExportDXF), so the visual gap reads the same whether the text ends up above or below the line
+  const TEXT_GAP = 18;        // dimension line -> label's geometric CENTER (dominant-baseline="central" in SVG, group 73 in DXF)
+  const TEXT_H = 21;          // label height, mm — same as ExportSVG/ExportDXF (the preview's CSS uses 20)
+  const CHAR_W = 0.62 * TEXT_H; // monospace bold advance per character, a slight overestimate on purpose
+  const TEXT_PAD = 3;         // clearance kept around a label
 
-  // Auto-stacking: every dimension call below picks a "desired" offset on
-  // the general vicinity of what it's measuring, but on a busy drawing
-  // several dimensions can legitimately want to sit at roughly the same
-  // distance from roughly the same span (e.g. two chargers placed near
-  // each other, or a tray next to the underframe), which used to just
-  // overlap. STACK_STEP is how far a dimension gets pushed out, on top of
-  // its own requested offset, for each already-placed dimension it would
-  // otherwise collide with — see placeDimension below for the actual
-  // collision search.
-  const STACK_STEP = 34; // TEXT_GAP*2-ish: enough for one line + label not to touch the next
-  const placedByAxis = { h: [], v: [] }; // reset per build() call, see resetStacking()
+  const OUTER_GAP = 30;       // first outer row: distance from the drawing's extent on that side
+  const ROW_STEP = 36;        // between outer rows: one line plus its label, with air
+  const MAX_ROWS = 12;
 
-  function resetStacking(){
-    placedByAxis.h.length = 0;
-    placedByAxis.v.length = 0;
-  }
+  const INNER_RANGE = 220;    // how far an inner dimension line may slide from its preferred spot
+  const INNER_STEP = 10;
+  const INNER_MARGIN = 8;     // inner dimension lines stay this far inside the tabletop
+  const PARALLEL_MIN = 16;    // two parallel dimension lines closer than this (and overlapping) clash
 
-  // Finds the smallest offset (same sign and axis as requested, magnitude
-  // >= the requested one) whose dimension-line band doesn't overlap any
-  // previously placed dimension that shares its span AND its base
-  // coordinate. "Span" is the dimension's extent along its own direction
-  // (e.g. a horizontal dimension's x-range); "base" is the coordinate the
-  // offset is measured from (e.g. a horizontal dimension's own y, before
-  // the offset is applied) — two dimensions can only collide if their
-  // spans overlap, they're on the same side (same offset sign), AND they
-  // share the same base, since dimensions measured from different base
-  // lines (e.g. the underframe's own inset vs. the pult's own inset,
-  // which sit on different y-coordinates entirely) never visually
-  // interfere with each other regardless of offset.
-  // `outermost` is for the tabletop's own overall width/height dimension:
-  // rather than sliding out just far enough to clear whichever individual
-  // dimension it happens to collide with first, it must always end up
-  // beyond EVERY other dimension sharing its base/side/span, since it's
-  // meant to read as the outer boundary of the whole stack. Passing a
-  // desiredOffset that's merely "large" isn't enough on its own — a busy
-  // drawing can still place some inner dimension further out than that
-  // guess — so `outermost` instead takes the largest already-placed
-  // offset that overlaps and adds STACK_STEP on top of it, guaranteeing
-  // it clears everything placed so far regardless of what desiredOffset
-  // was asked for. Combined with building the overall dimension LAST (see
-  // build() below), "placed so far" means "everything else in the
-  // drawing".
-  //
-  // `visualSign` is the side the dimension line ACTUALLY lands on once
-  // buildLinearDimension applies its perpendicular offset — which is not
-  // always the same as desiredOffset's own sign. A dimension whose p1->p2
-  // direction runs "backwards" along its axis (e.g. right-to-left for a
-  // horizontal one, as happens for elements anchored from the right edge)
-  // has its perpendicular flipped too, so a positive offset can still put
-  // the line on the negative side. Bookkeeping stacking by desiredOffset's
-  // raw sign in that case would silently let a "positive-offset" (but
-  // visually-negative) dimension collide undetected with a genuinely
-  // negative one like the overall-width dimension — exactly the pult/
-  // overall-width crossing bug this parameter exists to fix.
-  function placeDimension(axis, base, spanMin, spanMax, desiredOffset, outermost, visualSign){
-    const dsign = desiredOffset >= 0 ? 1 : -1; // desiredOffset's own sign convention — the returned offset must stay in this convention, since the caller's perpendicular math (nx,ny) already accounts for direction and expects offset back in its own terms
-    const placed = placedByAxis[axis];
-    let offset = desiredOffset;
-    if (outermost) {
-      for (const entry of placed) {
-        if (entry.sign !== visualSign || entry.base !== base) continue;
-        const overlaps = spanMin < entry.spanMax && spanMax > entry.spanMin;
-        if (!overlaps) continue;
-        const minAbs = entry.visualAbsOffset + STACK_STEP;
-        if (minAbs > Math.abs(offset)) offset = dsign * minAbs;
-      }
-      placed.push({ spanMin, spanMax, offset, sign: visualSign, base, visualAbsOffset: Math.abs(offset) });
-      return offset;
-    }
-    // Re-check from scratch each time offset changes, since pushing past
-    // one collision can land inside another's band — a fixed-point loop
-    // (rather than a single pass) is what makes this correct for 3+
-    // overlapping dimensions stacked on the same side, not just 2.
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const entry of placed) {
-        if (entry.sign !== visualSign || entry.base !== base) continue;
-        const overlaps = spanMin < entry.spanMax && spanMax > entry.spanMin;
-        if (!overlaps) continue;
-        const tooClose = Math.abs(Math.abs(offset) - entry.visualAbsOffset) < STACK_STEP;
-        if (tooClose) {
-          offset = dsign * (entry.visualAbsOffset + STACK_STEP);
-          changed = true;
-        }
-      }
-    }
-    placed.push({ spanMin, spanMax, offset, sign: visualSign, base, visualAbsOffset: Math.abs(offset) });
-    return offset;
-  }
-
-  // Builds one linear dimension between p1 and p2, offset perpendicular to
-  // the p1->p2 direction by `offset` (signed — sign picks which side the
-  // dimension line sits on). Returns entries (open contours for the
-  // extension lines, dimension line, and two arrowhead triangles) plus one
-  // text label.
-  //
-  // The requested `offset` is treated as a minimum/preferred distance —
-  // placeDimension may push it further out if it would otherwise overlap
-  // an already-placed dimension covering the same span on the same side,
-  // so two nearby measurements always end up stacked instead of on top of
-  // each other. This only works for axis-aligned dimensions (p1.x===p2.x
-  // or p1.y===p2.y), which covers every dimension this app draws.
-  function buildLinearDimension(p1, p2, offset, formatText, outermost){
-    const isHorizontal = p1.y === p2.y;
-    const isVertical = p1.x === p2.x;
-    const dx0 = p2.x - p1.x, dy0 = p2.y - p1.y;
-    const len0 = Math.hypot(dx0, dy0) || 1;
-    const nx0 = -(dy0 / len0), ny0 = dx0 / len0; // perpendicular direction, computed early so stacking can see which real-world side `offset` actually lands on
-    if (isHorizontal || isVertical) {
-      const axis = isHorizontal ? 'h' : 'v';
-      const base = isHorizontal ? p1.y : p1.x;
-      const spanMin = isHorizontal ? Math.min(p1.x, p2.x) : Math.min(p1.y, p2.y);
-      const spanMax = isHorizontal ? Math.max(p1.x, p2.x) : Math.max(p1.y, p2.y);
-      // The actual displacement offset produces is nx0*offset (horizontal
-      // axis cares about the resulting y via ny0, vertical axis cares
-      // about the resulting x via nx0) — its sign is `visualSign`, which
-      // can differ from offset's own sign when p1->p2 runs backwards
-      // along the axis (see placeDimension's own comment on this).
-      const visualDelta = isHorizontal ? ny0 * offset : nx0 * offset;
-      const visualSign = visualDelta >= 0 ? 1 : -1;
-      offset = placeDimension(axis, base, spanMin, spanMax, offset, outermost, visualSign);
-    }
-    // A genuinely diagonal dimension (p1.x!==p2.x && p1.y!==p2.y) skips
-    // stacking entirely and just uses its requested offset as-is — none
-    // of this app's own dimensions are diagonal today, but a future one
-    // shouldn't silently misbehave by being forced through the axis-only
-    // collision model above.
-
-    const dx = p2.x - p1.x, dy = p2.y - p1.y;
-    const len = Math.hypot(dx, dy) || 1;
-    const ux = dx / len, uy = dy / len;   // unit vector along the dimension
-    const nx = -uy, ny = ux;              // unit vector perpendicular to it
-    const sign = offset >= 0 ? 1 : -1;
-    const absOffset = Math.abs(offset);
-
-    const d1 = { x: p1.x + nx * offset, y: p1.y + ny * offset };
-    const d2 = { x: p2.x + nx * offset, y: p2.y + ny * offset };
-
-    const e1Start = { x: p1.x + nx * EXT_GAP * sign, y: p1.y + ny * EXT_GAP * sign };
-    const e1End   = { x: p1.x + nx * (absOffset + EXT_OVERSHOOT) * sign, y: p1.y + ny * (absOffset + EXT_OVERSHOOT) * sign };
-    const e2Start = { x: p2.x + nx * EXT_GAP * sign, y: p2.y + ny * EXT_GAP * sign };
-    const e2End   = { x: p2.x + nx * (absOffset + EXT_OVERSHOOT) * sign, y: p2.y + ny * (absOffset + EXT_OVERSHOOT) * sign };
-
-    // The arrowhead's tip sits exactly at the dimension line's endpoint
-    // (d1 or d2) and points OUTWARD — away from the other endpoint, i.e.
-    // toward p1's/p2's own side. The tail (the wide base of the triangle)
-    // is ARROW_LEN back from the tip, toward the other endpoint. Passing
-    // each arrow its own outward direction (rather than reusing the
-    // line's own ux/uy for both ends) is what keeps the tip-vs-tail sides
-    // correct without needing a sign trick on ARROW_LEN.
-    function arrowTriangle(tip, dirOutward){
-      const backX = tip.x - ARROW_LEN * dirOutward.x, backY = tip.y - ARROW_LEN * dirOutward.y;
-      const perpX = -dirOutward.y, perpY = dirOutward.x;
-      return [
-        { x: tip.x, y: tip.y, bulge: 0 },
-        { x: backX + perpX * ARROW_WIDTH / 2, y: backY + perpY * ARROW_WIDTH / 2, bulge: 0 },
-        { x: backX - perpX * ARROW_WIDTH / 2, y: backY - perpY * ARROW_WIDTH / 2, bulge: 0 },
-      ];
-    }
-
-    const entries = [
-      { contour: [{ x: e1Start.x, y: e1Start.y, bulge: 0 }, { x: e1End.x, y: e1End.y, bulge: 0 }], layer: 'DIMENSIONS', closed: false },
-      { contour: [{ x: e2Start.x, y: e2Start.y, bulge: 0 }, { x: e2End.x, y: e2End.y, bulge: 0 }], layer: 'DIMENSIONS', closed: false },
-      { contour: [{ x: d1.x, y: d1.y, bulge: 0 }, { x: d2.x, y: d2.y, bulge: 0 }], layer: 'DIMENSIONS', closed: false },
-      { contour: arrowTriangle(d1, { x: -ux, y: -uy }), layer: 'DIMENSIONS', closed: true },
-      { contour: arrowTriangle(d2, { x: ux, y: uy }), layer: 'DIMENSIONS', closed: true },
-    ];
-
-    const midX = (d1.x + d2.x) / 2 + nx * TEXT_GAP * sign;
-    const midY = (d1.y + d2.y) / 2 + ny * TEXT_GAP * sign;
-    // Constrain the label's rotation to never read upside-down: a
-    // dimension can point in any of the 4 directions along its axis
-    // (e.g. the charger's inset dimension flips direction depending on
-    // which anchor is selected), but the text should always read normally
-    // left-to-right — so angles more than 90° from horizontal get flipped
-    // by 180°. This preserves intentional choices like the height
-    // dimension's bottom-to-top reading (90°) while fixing any dimension
-    // that happens to run right-to-left or top-to-bottom.
-    let textAngle = Math.atan2(dy, dx);
-    if (textAngle > Math.PI / 2 || textAngle <= -Math.PI / 2) {
-      textAngle += Math.PI;
-      if (textAngle > Math.PI) textAngle -= 2 * Math.PI;
-    }
-    const texts = [{ x: midX, y: midY, text: formatText(len), angle: textAngle }];
-
-    return { entries, texts };
-  }
+  // Penalty weights (see the header comment).
+  const W_TEXT_TEXT = 1e5;         // labels overlapping: never acceptable if anything else exists
+  const W_TEXT_DIMLINE = 40;       // per mm of a dimension/extension line inside a label
+  const W_TEXT_GEOM = 10;          // per mm of drawn geometry inside a label
+  const W_TEXT_FOREIGN = 400;      // label on (or right next to) another element's footprint: reads as that element's size
+  const W_LINE_FOREIGN = 300;      // dimension line over or right next to another element's footprint
+  const FOREIGN_CLEAR = 12;        // how close to another element's footprint counts as "right next to"
+  const W_TEXT_OUTSIDE = 2500;     // inner label sticking out of the tabletop: only when nothing inside is free
+  const W_PARALLEL = 5000;         // two parallel dimension lines on top of each other
+  const W_DIM_CROSS = 40;          // per crossing of two dimension lines
+  const W_LINE_GEOM_CROSS = 12;    // per crossing of a dimension line with drawn geometry
+  const W_LINE_GEOM_ALONG = 4;     // per mm a dimension line runs along drawn geometry
+  const W_SHIFT = 0.4;             // per mm an inner line strays from its preferred spot
+  const W_ROW = 150;               // per outer row further out
 
   function formatMm(len){
     const rounded = Math.round(len * 10) / 10;
     return (Number.isInteger(rounded) ? rounded : rounded.toFixed(1)) + ' мм';
   }
+  const textWidth = (s) => s.length * CHAR_W;
 
-  // Builds the overall width/height dimensions for the tabletop, plus
-  // dimension lines for every other configurable measurement (notch
-  // widths/heights, element insets) except fillet radii, which the user
-  // asked to leave undimensioned. Offsets/insets that default to zero are
-  // only dimensioned when the person has actually set them to something
-  // else — a zero offset has nothing meaningful to measure.
-  function build(params){
+  // --------------------------------------------------------------------------
+  // Small geometry helpers. Segments are {x1,y1,x2,y2}; rects {minX,minY,maxX,maxY}.
+
+  // Length of a segment inside a rect (Liang–Barsky clipping).
+  function clipLen(s, r){
+    let t0 = 0, t1 = 1;
+    const dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+    const p = [-dx, dx, -dy, dy];
+    const q = [s.x1 - r.minX, r.maxX - s.x1, s.y1 - r.minY, r.maxY - s.y1];
+    for (let i = 0; i < 4; i++){
+      if (p[i] === 0) { if (q[i] < 0) return 0; continue; }
+      const t = q[i] / p[i];
+      if (p[i] < 0) { if (t > t1) return 0; if (t > t0) t0 = t; }
+      else { if (t < t0) return 0; if (t < t1) t1 = t; }
+    }
+    return (t1 - t0) * Math.hypot(dx, dy);
+  }
+  const rectsOverlap = (a, b) => a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
+  function segBox(s){
+    return { minX: Math.min(s.x1, s.x2), minY: Math.min(s.y1, s.y2), maxX: Math.max(s.x1, s.x2), maxY: Math.max(s.y1, s.y2) };
+  }
+  function segsCross(a, b){
+    const o = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    const d1 = o(b.x1, b.y1, b.x2, b.y2, a.x1, a.y1), d2 = o(b.x1, b.y1, b.x2, b.y2, a.x2, a.y2);
+    const d3 = o(a.x1, a.y1, a.x2, a.y2, b.x1, b.y1), d4 = o(a.x1, a.y1, a.x2, a.y2, b.x2, b.y2);
+    return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+  }
+
+  // axis 'h': u = x (along the dimension), w = y (across it); axis 'v' the other way round.
+  const xy = (axis, u, w) => axis === 'h' ? { x: u, y: w } : { x: w, y: u };
+  const uOf = (axis, p) => axis === 'h' ? p.x : p.y;
+  const wOf = (axis, p) => axis === 'h' ? p.y : p.x;
+  function seg(axis, u1, w1, u2, w2){
+    const a = xy(axis, u1, w1), b = xy(axis, u2, w2);
+    return { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+  }
+
+  // Drawn geometry as straight segments (arcs and holes tessellated), with
+  // bounding boxes, bucketed into a uniform grid so a query only looks at
+  // the segments near its rect — the layout tries thousands of candidates
+  // against thousands of segments, which is far too slow brute-force.
+  const CELL = 40;
+  function geometryIndex(entries){
+    const segs = geometrySegments(entries);
+    const cells = new Map();
+    const key = (i, j) => i * 100003 + j;
+    for (const s of segs){
+      for (let i = Math.floor(s.box.minX / CELL); i <= Math.floor(s.box.maxX / CELL); i++)
+        for (let j = Math.floor(s.box.minY / CELL); j <= Math.floor(s.box.maxY / CELL); j++){
+          const k = key(i, j);
+          let list = cells.get(k);
+          if (!list) cells.set(k, list = []);
+          list.push(s);
+        }
+    }
+    let stamp = 0;
+    return {
+      segs,
+      // Calls fn once for each segment whose box overlaps rect r.
+      query(r, fn){
+        stamp++;
+        for (let i = Math.floor(r.minX / CELL); i <= Math.floor(r.maxX / CELL); i++)
+          for (let j = Math.floor(r.minY / CELL); j <= Math.floor(r.maxY / CELL); j++){
+            const list = cells.get(key(i, j));
+            if (!list) continue;
+            for (const s of list){
+              if (s.stamp === stamp) continue;
+              s.stamp = stamp;
+              if (rectsOverlap(s.box, r)) fn(s);
+            }
+          }
+      },
+    };
+  }
+  function geometrySegments(entries){
+    const out = [];
+    for (const e of entries){
+      if (e.layer === 'DIMENSIONS' || !e.contour || e.contour.length < 2) continue;
+      const closed = e.closed !== false;
+      const pts = Geo.tessellateContour(e.contour, 24, closed);
+      const n = closed ? pts.length : pts.length - 1;
+      for (let i = 0; i < n; i++){
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        const s = { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+        s.box = segBox(s);
+        out.push(s);
+      }
+    }
+    return out;
+  }
+
+  // --------------------------------------------------------------------------
+  // One candidate placement of a request at dimension-line position L
+  // (across coordinate), label centered on side `textSide` (+1/-1 across).
+  function candidate(req, L, textSide){
+    const { axis, a, b, features, label } = req;
+    const len = b - a;
+    const tw = textWidth(label);
+    const short = len < 2 * ARROW_LEN + 6;
+    const arrowOut = short ? ARROW_LEN + 4 : 0; // arrows outside the span on a short dimension
+
+    const lineA = a - arrowOut, lineB = b + arrowOut;
+    const tu = (a + b) / 2;
+    const tw0 = L + textSide * TEXT_GAP;
+
+    const textRect = axis === 'h'
+      ? { minX: tu - tw / 2 - TEXT_PAD, maxX: tu + tw / 2 + TEXT_PAD, minY: tw0 - TEXT_H / 2 - TEXT_PAD, maxY: tw0 + TEXT_H / 2 + TEXT_PAD }
+      : { minX: tw0 - TEXT_H / 2 - TEXT_PAD, maxX: tw0 + TEXT_H / 2 + TEXT_PAD, minY: tu - tw / 2 - TEXT_PAD, maxY: tu + tw / 2 + TEXT_PAD };
+
+    const dimLine = seg(axis, lineA, L, lineB, L);
+    const extLines = [];
+    for (const f of features){
+      if (f.noExt) continue;
+      // A feature with `slide` lies on an edge of its element that spans
+      // [lo, hi] across: the extension line starts from the nearest point
+      // of that edge, so a dimension line crossing the edge needs none.
+      const from = f.slide ? Math.min(Math.max(L, f.slide[0]), f.slide[1]) : f.w;
+      const d = L - from;
+      if (Math.abs(d) <= EXT_GAP + 0.5) continue; // the line passes (almost) through the feature itself
+      const sgn = d > 0 ? 1 : -1;
+      extLines.push(seg(axis, f.u, from + sgn * EXT_GAP, f.u, L + sgn * EXT_OVERSHOOT));
+    }
+
+    // Arrow tips at a and b. Normally pointing outward (away from each
+    // other); on a short span they sit outside and point inward.
+    const dirA = short ? 1 : -1, dirB = -dirA;
+    const arrows = [[a, dirA], [b, dirB]].map(([u, dir]) => {
+      const tip = xy(axis, u, L);
+      const back = xy(axis, u - dir * ARROW_LEN, L);
+      const perp = xy(axis, 0, ARROW_WIDTH / 2);
+      return [
+        { x: tip.x, y: tip.y, bulge: 0 },
+        { x: back.x + perp.x, y: back.y + perp.y, bulge: 0 },
+        { x: back.x - perp.x, y: back.y - perp.y, bulge: 0 },
+      ];
+    });
+
+    const tc = xy(axis, tu, tw0);
+    return {
+      L, axis, textRect, dimLine, extLines, arrows, lineA, lineB, owner: req.owner,
+      text: { x: tc.x, y: tc.y, text: label, angle: axis === 'h' ? 0 : Math.PI / 2 },
+    };
+  }
+
+  // Stops early (returning something >= limit) once the sum reaches
+  // `limit`: the cheap checks against other dimensions run first, the
+  // geometry queries last.
+  function penalty(c, occ, geom, bounds, inner, limit){
+    let s = 0;
+    const tr = c.textRect;
+
+    // Label against other labels and dimension lines, and the tabletop.
+    for (const r of occ.texts) if (rectsOverlap(r, tr)) s += W_TEXT_TEXT;
+    for (const l of occ.lines) s += W_TEXT_DIMLINE * clipLen(l, tr);
+    if (inner && (tr.minX < bounds.minX || tr.maxX > bounds.maxX || tr.minY < bounds.minY || tr.maxY > bounds.maxY)) s += W_TEXT_OUTSIDE;
+    for (const f of occ.footprints){
+      if (f.owner === c.owner) continue;
+      if (rectsOverlap(f.clearBox, tr)) s += W_TEXT_FOREIGN;
+      if (clipLen(c.dimLine, f.clearBox) > 0) s += W_LINE_FOREIGN;
+    }
+    if (s >= limit) return s;
+
+    // This dimension's own lines against labels already placed.
+    for (const l of [c.dimLine, ...c.extLines]){
+      for (const r of occ.texts) s += W_TEXT_DIMLINE * clipLen(l, r);
+    }
+
+    // Dimension line against other dimension lines.
+    for (const d of occ.dims){
+      if (d.axis === c.axis){
+        if (Math.abs(d.L - c.L) < PARALLEL_MIN && Math.min(d.lineB, c.lineB) - Math.max(d.lineA, c.lineA) > 0) s += W_PARALLEL;
+      } else if (segsCross(d.seg, c.dimLine)) s += W_DIM_CROSS;
+    }
+    if (s >= limit) return s;
+
+    // Label against drawn geometry.
+    geom.query(tr, (g) => { s += W_TEXT_GEOM * clipLen(g, tr); });
+    if (s >= limit) return s;
+
+    // Dimension line against drawn geometry: crossings and running along it.
+    // Trimmed a little at both ends so touching the measured feature at the
+    // arrow tip isn't counted as a crossing.
+    const t = 1.5;
+    const ln = c.axis === 'h'
+      ? { x1: Math.min(c.dimLine.x1, c.dimLine.x2) + t, y1: c.L, x2: Math.max(c.dimLine.x1, c.dimLine.x2) - t, y2: c.L }
+      : { x1: c.L, y1: Math.min(c.dimLine.y1, c.dimLine.y2) + t, x2: c.L, y2: Math.max(c.dimLine.y1, c.dimLine.y2) - t };
+    const lb = segBox(ln);
+    const near = { minX: lb.minX - 1, minY: lb.minY - 1, maxX: lb.maxX + 1, maxY: lb.maxY + 1 };
+    geom.query(near, (g) => {
+      if (segsCross(g, ln)) s += W_LINE_GEOM_CROSS;
+      else s += W_LINE_GEOM_ALONG * clipLen(g, near); // only a segment lying along the line stays inside this thin box
+    });
+
+    // Extension lines running along drawn geometry (on top of another
+    // element's edge, say): only lengths longer than the thin box is wide
+    // count, so merely starting at or crossing a contour costs nothing.
+    for (const e of c.extLines){
+      const eb = segBox(e);
+      const thin = { minX: eb.minX - 1, minY: eb.minY - 1, maxX: eb.maxX + 1, maxY: eb.maxY + 1 };
+      geom.query(thin, (g) => {
+        const len = clipLen(g, thin);
+        if (len > 3) s += W_LINE_GEOM_ALONG * len;
+      });
+    }
+    return s;
+  }
+
+  function commit(c, occ){
+    occ.texts.push(c.textRect);
+    occ.lines.push(c.dimLine, ...c.extLines);
+    occ.dims.push({ axis: c.axis, L: c.L, lineA: c.lineA, lineB: c.lineB, seg: c.dimLine });
+    const asEntry = (s) => ({ contour: [{ x: s.x1, y: s.y1, bulge: 0 }, { x: s.x2, y: s.y2, bulge: 0 }], layer: 'DIMENSIONS', closed: false });
+    return {
+      entries: [
+        ...c.extLines.map(asEntry),
+        asEntry(c.dimLine),
+        ...c.arrows.map(contour => ({ contour, layer: 'DIMENSIONS', closed: true })),
+      ],
+      texts: [c.text],
+    };
+  }
+
+
+
+  // --------------------------------------------------------------------------
+  // Requests. p1/p2 are the measured feature points; the dimension measures
+  // their distance along `axis` ('h' = along x, 'v' = along y).
+  function request(axis, p1, p2, opts = {}){
+    const u1 = uOf(axis, p1), u2 = uOf(axis, p2);
+    if (Math.abs(u2 - u1) < 0.01) return null;
+    const features = [p1, p2].map((p, i) => ({
+      u: uOf(axis, p), w: wOf(axis, p),
+      noExt: !!(opts.noExt && opts.noExt[i]),
+      slide: (opts.slide && opts.slide[i]) || null,
+    }));
+    return {
+      axis, features,
+      a: Math.min(u1, u2), b: Math.max(u1, u2),
+      label: formatMm(Math.abs(u2 - u1)),
+      ...opts,
+    };
+  }
+
+  function build(params, drawingEntries){
     if (!params.dimensionsOn) return { entries: [], texts: [] };
-    resetStacking(); // fresh collision state for this build — each call to Dimensions.build lays out an independent drawing
     const { W, H } = params;
-    const gap = 30; // distance the overall dimension lines sit from the tabletop's own edge
     const entries = [];
     const texts = [];
+    const geom = geometryIndex(drawingEntries || Drawing.build(params));
 
-    function add(dim){ entries.push(...dim.entries); texts.push(...dim.texts); }
+    // Outer rows start beyond whatever geometry sticks out of the tabletop
+    // on that side (a pult's front lip, for instance).
+    const ext = { minX: 0, minY: 0, maxX: W, maxY: H };
+    for (const g of geom.segs){
+      ext.minX = Math.min(ext.minX, g.box.minX); ext.maxX = Math.max(ext.maxX, g.box.maxX);
+      ext.minY = Math.min(ext.minY, g.box.minY); ext.maxY = Math.max(ext.maxY, g.box.maxY);
+    }
+    const SIDES = {
+      bottom: { axis: 'h', base: ext.minY, dir: -1 },
+      top:    { axis: 'h', base: ext.maxY, dir: 1 },
+      left:   { axis: 'v', base: ext.minX, dir: -1 },
+      right:  { axis: 'v', base: ext.maxX, dir: 1 },
+    };
+    const tableBounds = { minX: 0, minY: 0, maxX: W, maxY: H };
+    const onBoundary = (v, max) => Math.abs(v) < 0.5 || Math.abs(v - max) < 0.5;
 
-    // Bottom trapezoid notch: width at the tabletop's bottom edge, width at
-    // the notch's own flat top, and its height.
+    const inner = [];   // requests with a preferred across-position `pref`
+    const outer = [];   // requests with a `side`
+    const overall = [];
+    const addInner = (r) => { if (r) inner.push(r); };
+    const addOuter = (r) => { if (r) outer.push(r); };
+
+    // Bottom trapezoid notch: width at the tabletop's bottom edge (outside),
+    // width at its flat top and its height (inside, next to the notch).
     if (params.notchOn) {
       const cx = W / 2;
       const nBL = { x: cx - params.notchBottom / 2, y: 0 };
       const nBR = { x: cx + params.notchBottom / 2, y: 0 };
       const nTL = { x: cx - params.notchTop / 2, y: params.notchH };
       const nTR = { x: cx + params.notchTop / 2, y: params.notchH };
-      // Placed further out (gap 60) than the tabletop's own edge — the
-      // overall width dimension is built last as `outermost` and will
-      // automatically clear this regardless, but a wider starting gap
-      // here keeps this dimension itself readable against the notch.
-      add(buildLinearDimension(nBL, nBR, -60, formatMm));
-      // The notch's flat top isn't on the tabletop's own edge, so its
-      // width is dimensioned as an internal line just above that edge.
-      add(buildLinearDimension(nTL, nTR, 12, formatMm));
-      // Height: a local vertical dimension just to the right of the
-      // notch, inside the tabletop — the left side is already used by
-      // the overall height dimension.
-      add(buildLinearDimension({ x: nBR.x, y: 0 }, { x: nBR.x, y: params.notchH }, 15, formatMm));
+      addOuter(request('h', nBL, nBR, { side: 'bottom' }));
+      addInner(request('h', nTL, nTR, { pref: params.notchH + 12 }));
+      addInner(request('v', nBR, nTR, { pref: nBR.x + 15, noExt: [true, false] }));
     }
 
-    // Top notches (T-slot / rectangular), one or more: each gets its own
-    // width dimension, and its own offset-from-center dimension only when
-    // it's actually been shifted. All placed above the tabletop, same as
-    // the single-notch version — placeDimension's own collision stacking
-    // (see its comment above) pushes overlapping ones further out
-    // automatically when two notches sit close together, so nothing here
-    // needs to know about the others.
+    // Top notches: width, and the shift from center when there is one.
     for (const notch of (params.topNotches || [])) {
-      if (!(notch.width > 0)) continue;
-      if (notch.dimensionsOn === false) continue;
+      if (!(notch.width > 0) || notch.dimensionsOn === false) continue;
       const cx = W / 2 + (notch.offset || 0);
       const half = notch.width / 2;
-      add(buildLinearDimension({ x: cx - half, y: H }, { x: cx + half, y: H }, gap, formatMm));
-      if (notch.offset) {
-        add(buildLinearDimension({ x: W / 2, y: H }, { x: cx, y: H }, gap + 25, formatMm));
+      addOuter(request('h', { x: cx - half, y: H }, { x: cx + half, y: H }, { side: 'top' }));
+      if (notch.offset) addOuter(request('h', { x: W / 2, y: H }, { x: cx, y: H }, { side: 'top' }));
+    }
+
+    // Embeddable elements: from the anchor to the element's own origin,
+    // along each axis with a nonzero inset. An element sitting on an edge
+    // gets its along-edge position dimensioned outside, on that edge.
+    // Footprint (bounding box) of every placed element, so a label isn't
+    // put on top of an element it doesn't belong to.
+    const footprints = [];
+    for (const element of Elements.all()){
+      if (!element.paramsKey) continue;
+      for (const instance of (params[element.paramsKey] || [])) {
+        const parts = element.buildContours({ ...params, [element.paramsKey]: [instance] }) || [];
+        const box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+        for (const part of parts) for (const v of part.contour) {
+          box.minX = Math.min(box.minX, v.x); box.maxX = Math.max(box.maxX, v.x);
+          box.minY = Math.min(box.minY, v.y); box.maxY = Math.max(box.maxY, v.y);
+        }
+        if (box.minX < box.maxX) footprints.push({ owner: instance, box, clearBox: {
+          minX: box.minX - FOREIGN_CLEAR, minY: box.minY - FOREIGN_CLEAR, maxX: box.maxX + FOREIGN_CLEAR, maxY: box.maxY + FOREIGN_CLEAR,
+        } });
       }
     }
 
-    // Shared per-instance dimensioning for anchor-based embeddable
-    // elements: draws a short local line from the resolved anchor point
-    // to the element's own center along each axis, skipping zero insets
-    // so nothing draws a zero-length "phantom" dimension. Both axes are
-    // always dimensioned now — insetX/insetY are always meaningful
-    // (directional distance for a corner axis, or a signed left/right or
-    // up/down shift for an edge-center/center axis), matching how
-    // Elements.resolveInset resolves the same instances' actual position.
-    function dimensionInstanceList(instances){
-      for (const instance of (instances || [])) {
+    for (const element of Elements.all()){
+      if (!element.paramsKey) continue;
+      for (const instance of (params[element.paramsKey] || [])) {
         if (instance.dimensionsOn === false) continue;
-        const bounds = { minX: 0, minY: 0, maxX: W, maxY: H };
-        const anchorPt = Elements.resolveAnchor(instance.anchor, { x: 0, y: 0 }, bounds);
-        const center = Elements.resolveInset(instance.anchor, instance.insetX, instance.insetY, bounds);
+        const anchorPt = Elements.resolveAnchor(instance.anchor, { x: 0, y: 0 }, tableBounds);
+        const center = Elements.resolveInset(instance.anchor, instance.insetX, instance.insetY, tableBounds);
+        // The element's origin often lies on an edge of its own footprint
+        // (a PC holder's front face): then the dimension may meet that
+        // edge anywhere along it, without an extension line.
+        const fp = footprints.find(f => f.owner === instance);
+        const box = fp && fp.box;
+        const on = (v, lo, hi) => Math.abs(v - lo) < 0.5 || Math.abs(v - hi) < 0.5;
+        const slideX = box && on(center.x, box.minX, box.maxX) ? [null, [box.minY, box.maxY]] : null;
+        const slideY = box && on(center.y, box.minY, box.maxY) ? [null, [box.minX, box.maxX]] : null;
         if (instance.insetX) {
-          add(buildLinearDimension({ x: anchorPt.x, y: center.y }, { x: center.x, y: center.y }, 10, formatMm));
+          const p1 = { x: anchorPt.x, y: center.y };
+          if (onBoundary(center.y, H)) addOuter(request('h', p1, center, { owner: instance, side: Math.abs(center.y) < 0.5 ? 'bottom' : 'top' }));
+          else addInner(request('h', p1, center, { owner: instance, pref: center.y, noExt: [onBoundary(p1.x, W), false], slide: slideX }));
         }
         if (instance.insetY) {
-          add(buildLinearDimension({ x: center.x, y: anchorPt.y }, { x: center.x, y: center.y }, 10, formatMm));
+          const p1 = { x: center.x, y: anchorPt.y };
+          if (onBoundary(center.x, W)) addOuter(request('v', p1, center, { owner: instance, side: Math.abs(center.x) < 0.5 ? 'left' : 'right' }));
+          else addInner(request('v', p1, center, { owner: instance, pref: center.x, noExt: [onBoundary(p1.y, H), false], slide: slideY }));
         }
       }
     }
 
-    // All embeddable elements now share the same instance dimensioning,
-    // since resolveItems() in the UI managers already computed any
-    // dynamic defaults (e.g. USB/pult following the underframe). Looping
-    // over every registered element with a `paramsKey` (rather than
-    // listing each params.* field by hand here) means a newly added
-    // element is dimensioned automatically the moment it's registered —
-    // this used to be a separate hardcoded list and silently missed
-    // elements added after it was last updated (bigCablePockets and
-    // smallCablePockets had no dimension lines for exactly this reason).
-    for (const element of Elements.all()){
-      if (element.paramsKey) dimensionInstanceList(params[element.paramsKey]);
-    }
-
-    // Underframe: dimension each inset only when nonzero. The horizontal
-    // inset measures directly from the tabletop's left edge (its own
-    // definition). The vertical inset is a shift away from the frame's
-    // centered reference position, so it's dimensioned as that shift, not
-    // as the full distance from the tabletop's center.
+    // Underframe: the horizontal inset from the tabletop's left edge to the
+    // frame (inside, along the frame's top), and the vertical shift away
+    // from its centered position (outside, on the left).
     if (params.underframeType !== 'none') {
       const data = Elements.all().find(e => e.id === 'underframe').VARIANTS[params.underframeType];
       if (data) {
@@ -314,28 +421,67 @@ const Dimensions = (() => {
         const insetV = params.underframeInsetV || 0;
         const centeredTopY = H / 2 + data.height / 2;
         const actualTopY = centeredTopY + insetV;
-        if (insetH !== 0) {
-          add(buildLinearDimension({ x: 0, y: actualTopY + 10 }, { x: insetH, y: actualTopY + 10 }, 0, formatMm));
-        }
-        if (insetV !== 0) {
-          add(buildLinearDimension({ x: -15, y: centeredTopY }, { x: -15, y: actualTopY }, 0, formatMm));
-        }
+        if (insetH) addInner(request('h', { x: 0, y: actualTopY }, { x: insetH, y: actualTopY }, { pref: actualTopY + 15, noExt: [true, false] }));
+        if (insetV) addOuter(request('v', { x: 0, y: centeredTopY }, { x: 0, y: actualTopY }, { side: 'left' }));
       }
     }
 
-    // Overall width (below) and height (left) — built LAST, and marked
-    // `outermost`, so it's guaranteed to end up beyond every other
-    // dimension already placed on the bottom edge / left edge above
-    // (e.g. a control panel's own inset dimension, or the notch's width
-    // dimension), rather than potentially landing among them. See the
-    // `outermost` comment on placeDimension for why order matters here:
-    // this only works because everything else has already reserved its
-    // spot in placedByAxis by the time this runs.
-    add(buildLinearDimension({ x: 0, y: 0 }, { x: W, y: 0 }, -gap, formatMm, true));
-    add(buildLinearDimension({ x: 0, y: 0 }, { x: 0, y: H }, gap, formatMm, true));
+    // Overall width (below) and height (left): always the outermost row.
+    overall.push(request('h', { x: 0, y: 0 }, { x: W, y: 0 }, { side: 'bottom', outermost: true }));
+    overall.push(request('v', { x: 0, y: 0 }, { x: 0, y: H }, { side: 'left', outermost: true }));
+
+    // ---- placement -------------------------------------------------------
+    const occ = { texts: [], lines: [], dims: [], footprints };
+    const rowsUsed = { bottom: -1, top: -1, left: -1, right: -1 };
+    // A candidate is first just its position and preference cost (cheap);
+    // its geometry is built only when it gets scored. Scored cheapest
+    // first: once the preference cost alone reaches the best total found
+    // so far, nothing later can win.
+    function place(req, specs){
+      specs.sort((s1, s2) => s1.cost - s2.cost);
+      let best = null, bestScore = Infinity;
+      for (const sp of specs){
+        if (sp.cost >= bestScore) break;
+        const c = candidate(req, sp.L, sp.side);
+        const sc = penalty(c, occ, geom, tableBounds, req.pref !== undefined, bestScore - sp.cost) + sp.cost;
+        if (sc < bestScore) { bestScore = sc; best = c; best.row = sp.row; }
+      }
+      const out = commit(best, occ);
+      entries.push(...out.entries);
+      texts.push(...out.texts);
+      return best;
+    }
+
+    // Inner first, in definition order.
+    for (const req of inner){
+      const specs = [];
+      const maxW = req.axis === 'h' ? H : W;
+      for (let d = -INNER_RANGE; d <= INNER_RANGE; d += INNER_STEP){
+        const L = req.pref + d;
+        if (L < INNER_MARGIN || L > maxW - INNER_MARGIN) continue;
+        for (const side of [1, -1]) specs.push({ L, side, cost: W_SHIFT * Math.abs(d) });
+      }
+      if (!specs.length) specs.push({ L: req.pref, side: 1, cost: 0 });
+      place(req, specs);
+    }
+
+    // Outer: shorter spans nearer to the part, longer ones further out.
+    function placeOuter(req){
+      const side = SIDES[req.side];
+      const first = req.outermost ? rowsUsed[req.side] + 1 : 0;
+      const specs = [];
+      for (let row = first; row <= first + MAX_ROWS; row++){
+        const L = side.base + side.dir * (OUTER_GAP + row * ROW_STEP);
+        specs.push({ L, side: side.dir, row, cost: W_ROW * (row - first) });
+      }
+      const best = place(req, specs);
+      rowsUsed[req.side] = Math.max(rowsUsed[req.side], best.row);
+    }
+    outer.sort((r1, r2) => (r1.b - r1.a) - (r2.b - r2.a)).forEach(placeOuter);
+    overall.forEach(placeOuter);
 
     return { entries, texts };
   }
 
-  return { build, buildLinearDimension, formatMm };
+  return { build, formatMm };
 })();
