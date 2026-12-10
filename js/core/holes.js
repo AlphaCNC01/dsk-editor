@@ -2,7 +2,9 @@
 // Holes — shared mounting-hole geometry used by several elements
 // (underframe, tray, pullout, pult). Not an embeddable element in its own
 // right (no UI entry, nothing to place by hand) — just a small geometry
-// factory that other elements call while building their own `parts`.
+// factory. Element data files don't call it: they list a
+// `{ type: 'hole', x, y, kind }` shape (js/core/shapes.js), which expands
+// through Holes.at().
 //
 // Every mounting hole in this app is drilled as a concentric pair: the
 // through-hole itself, plus a counterbore (зенковка) milled with a plain
@@ -34,9 +36,7 @@ const Holes = (() => {
   }
 
   // Returns a two-entry parts array (hole + counterbore), in the CALLER's
-  // own local coordinate space — just spread this into the caller's own
-  // `parts` list, e.g.:
-  //   parts: [ ...outline, ...Holes.at(23, -267.5, 'A') ]
+  // own local coordinate space (Shapes.toParts uses it for `hole` shapes).
   // World placement (translate/mirror/rotate) is handled the same way as
   // the rest of that element's geometry; this function only builds the
   // shape, it doesn't know about instances or anchors.

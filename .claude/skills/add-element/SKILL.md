@@ -7,7 +7,12 @@ description: Add a new embeddable element (pult, charger, hub, pocket, bracket..
 
 The format reference is `js/elements/GUIDE.md`: read it first, every time.
 This skill is the procedure around it. Talk to the user in their language
-(Russian in this project).
+(Russian in this project); `notes` and labels in the data files are
+Russian too, like the existing ones.
+
+This needs the element-file format (`defineElement` + `shapes`) and the
+tools in `tools/`: if `tools/check-elements.js` or `tools/sheet.js` is
+missing, the checkout predates them — say so and stop.
 
 ## 1. Collect the inputs and ask for what's missing
 
@@ -19,6 +24,9 @@ Never guess a dimension, a depth or a position. Before writing anything, have:
   the same kind of thing placed the same way (another pult model, another
   pocket size): look at `node tools/sheet.js` (lists elements and variants)
   and the existing data files.
+- **Variant key** (and for a new element its `id` / `paramsKey`): propose one
+  (camelCase latin, like the neighbours) and have the user confirm it — keys
+  are stored in saved projects and can never change afterwards.
 - **Geometry source**: dimensions in text, an SVG/DXF file, or a drawing as an
   image/PDF. Note the units (mm expected) and whether the source's Y axis
   points down (SVG, images, screen coordinates do) — the data is **Y up**.
@@ -29,11 +37,14 @@ Never guess a dimension, a depth or a position. Before writing anything, have:
   If none matches, a new layer is needed and its machining values must come
   from the user.
 - **Mounting holes**: positions and kind — A (Ø9 / counterbore Ø12) or B
-  (Ø6 / Ø8), see `Holes.KINDS` in `js/core/holes.js`. Another fastener size
-  is a new kind there plus two layers: confirm with the user first.
+  (Ø6 / Ø8), see `Holes.KINDS` in `js/core/holes.js`. Their depths are not
+  an input: they come from the kind's layers (`HOLE_B` / `HOLE_B_CS` etc. in
+  `js/core/layers.js`) and are the same for every element. Another fastener
+  size is a new kind there plus two layers: confirm with the user first.
 - **Reference point `(0,0)`** and placement: where the element attaches
   (a point on the tabletop edge for edge-mounted parts, otherwise usually the
-  centre) and the default anchor/inset in the UI (`ui.defaults`).
+  centre); for a new element also the default anchor/inset in the UI
+  (`ui.defaults`) — a new variant is placed like its element.
 - **Cable channel**: does a channel start or end at this element (`cableNode`,
   see GUIDE "Cable channels")? Only if the user wants it.
 
@@ -86,7 +97,9 @@ Ask all open questions in one message.
 2. `node tools/register-elements.js --check` — everything up to date.
 3. Look at the drawing: `node tools/sheet.js <id> <variant> -o <scratchpad>/<id>-<variant>.png`
    and open the PNG. Compare every number on it with the source: overall
-   size, hole coordinates, the table's sizes and machining. Check the element
+   size, hole coordinates (on the ordinate dimensions — the table lists
+   holes per kind without positions unless there is only one), the table's
+   sizes and machining. Check the element
    is not upside down or mirrored (Y up!) and `(0,0)` is where agreed.
 4. If the element changes how something is placed or routed (new `ui`
    defaults, `cableNode`, a hand-written manager), also run
