@@ -70,7 +70,7 @@ const PRECACHE = [
   "js/export/svg.js",
   "js/render/dimensions.js",
   "js/render/svg.js",
-  "js/ui/app-history.js",
+  "js/ui/app-projects-folder.js",
   "js/ui/app-project.js",
   "js/ui/app-render.js",
   "js/ui/app-state.js",

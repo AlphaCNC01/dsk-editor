@@ -33,14 +33,14 @@
         <label>Номер заказа</label>
         <div id="orderSplit">
           <input type="text" id="orderNumber" value="DSK">
-          <button id="historyMenuToggle" type="button" title="История проектов" aria-haspopup="true" aria-expanded="false">
+          <button id="historyMenuToggle" type="button" title="Проекты из папки заказов" aria-haspopup="true" aria-expanded="false">
             <svg viewBox="0 0 24 24"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l4 2"/></svg>
             <span class="history-toggle-caret">▾</span>
           </button>
           <div id="historyMenu" role="menu">
-            <div class="history-header">История проектов</div>
+            <div class="history-header">Папка проектов</div>
             <div id="historyList"></div>
-            <div class="history-empty" style="display:none;">Нет сохранённых проектов</div>
+            <div class="history-empty" style="display:none;">Нет проектов</div>
           </div>
         </div>
       </div>
@@ -81,7 +81,7 @@
         </div>
       </div>
       <div id="projectRow">
-        <button id="saveProjectBtn" class="btn-icon" type="button" title="Сохранить проект в JSON">
+        <button id="saveProjectBtn" class="btn-icon" type="button" title="Сохранить проект (Ctrl+S)">
           <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>
           <span>Сохранить</span>
         </button>
@@ -247,7 +247,7 @@
 <script defer src="js/ui/zoom.js"></script>
 <script defer src="js/ui/configurator-import.js"></script>
 <script defer src="js/ui/app-project.js"></script>
-<script defer src="js/ui/app-history.js"></script>
+<script defer src="js/ui/app-projects-folder.js"></script>
 <script defer src="js/ui/app-state.js"></script>
 
 <script>

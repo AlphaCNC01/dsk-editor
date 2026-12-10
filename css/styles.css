@@ -540,6 +540,24 @@
     fill:none;
     stroke-width:2;
   }
+  .history-header{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .history-header span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-transform:none; letter-spacing:0; }
+  .history-item.current .history-item-order{ color:var(--accent); }
+  .folder-link{
+    background:none; border:none; padding:0; cursor:pointer;
+    color:var(--accent); font:inherit; font-size:11px; text-decoration:underline;
+    text-transform:none; letter-spacing:0;
+  }
+  .folder-connect{ padding:14px 12px; display:flex; flex-direction:column; gap:10px; align-items:stretch; }
+  .folder-connect p{ margin:0; font-size:13px; color:var(--ink-dim); }
+  .folder-connect .folder-link{ align-self:center; }
+  .folder-search{
+    display:block; width:calc(100% - 16px); margin:8px; box-sizing:border-box;
+  }
+  .old-history{ border-top:1px solid var(--line); }
+  .old-history summary{
+    padding:8px 12px; cursor:pointer; font-size:12px; color:var(--ink-dim);
+  }
   .history-empty{
     padding:20px 12px;
     text-align:center;

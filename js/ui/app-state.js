@@ -18,10 +18,10 @@
 // a transport for handing a snapshot to another tab/person, never the live
 // state store itself, so it doesn't grow unbounded as the user keeps editing.
 //
-// The cross-session "recent projects" list (localStorage-backed, visible
-// across tabs/restarts) lives separately in app-history.js. This file's
-// draft also carries UI.historySessionId so a reload of the same tab
-// resumes writing to the same history entry instead of forking a new one.
+// Projects themselves live in the projects folder on disk
+// (app-projects-folder.js). This file's draft also carries that module's
+// link (which folder file this tab edits + its state when opened/saved),
+// so a reload keeps both the link and the "unsaved changes" mark.
 // ============================================================================
 
 (function(){
@@ -91,10 +91,9 @@
   function saveDraftLocally(){
     try {
       const data = UI.buildProjectData();
-      // historySessionId travels alongside the draft so that reloading
-      // this same tab resumes the same app-history.js entry instead of
-      // forking a new one on every reload (see loadInitialState below).
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ data, historySessionId: UI.historySessionId }));
+      // The folder link travels alongside the draft (see header).
+      const link = UI.getProjectLink ? UI.getProjectLink() : null;
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ data, link }));
     } catch (err) {
       // Quota exceeded, private-mode restrictions, etc. — losing autosave
       // isn't fatal, so this stays silent rather than interrupting the user.
@@ -107,10 +106,9 @@
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       // Back-compat: older drafts stored the project data directly (a
-      // 'tabletop-layout-project' object), with no {data, historySessionId}
-      // wrapper.
+      // 'tabletop-layout-project' object), with no {data, link} wrapper.
       if (parsed && parsed.fileType === 'tabletop-layout-project') {
-        return { data: parsed, historySessionId: null };
+        return { data: parsed, link: null };
       }
       return parsed;
     } catch (err) {
@@ -194,10 +192,8 @@
       try {
         const data = await decodeState(payload);
         UI.applyProjectData(data);
-        // A pasted share link is a new work session, distinct from
-        // whatever this tab had open before — see app-history.js.
-        if (UI.startNewHistorySession) UI.startNewHistorySession();
-        if (UI.upsertHistoryEntry) UI.upsertHistoryEntry();
+        // A pasted share link isn't a file in the projects folder.
+        if (UI.setProjectLink) UI.setProjectLink(null);
         // The link has done its job (handing this tab a snapshot) — absorb
         // it into this tab's own session draft and strip the hash from the
         // address bar immediately, via replaceState (no new history entry,
@@ -217,10 +213,13 @@
     if (draft) {
       try {
         UI.applyProjectData(draft.data);
-        // Resume the same history entry this tab was already writing to,
-        // rather than starting a fresh one on every reload — a reload of
-        // the same tab is a continuation, not a new work session.
-        if (draft.historySessionId) UI.historySessionId = draft.historySessionId;
+        // Keep the folder link and the unsaved-changes mark across a
+        // reload of this tab (a draft from before the folder existed has
+        // no link: it counts as unsaved).
+        if (UI.setProjectLink) {
+          if (draft.link) UI.setProjectLink(draft.link, { dirty: !draft.link.snapshot });
+          else UI.setProjectLink(null, { dirty: true });
+        }
         return;
       } catch (err) {
         // Corrupt/incompatible session draft — fall through to a blank
@@ -239,7 +238,10 @@
       ]);
     }
     UI.render();
+    if (UI.setProjectLink) UI.setProjectLink(null);
   }
+
+  UI.saveDraftLocally = saveDraftLocally;
 
   el('shareProjectBtn').addEventListener('click', shareProject);
   el('resetProjectBtn').addEventListener('click', resetProject);

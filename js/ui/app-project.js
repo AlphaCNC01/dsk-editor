@@ -37,9 +37,14 @@
     };
   }
 
-  function saveProject(){
-    const data = buildProjectData();
-    const json = JSON.stringify(data, null, 2);
+  function projectJson(data){
+    return JSON.stringify(data || buildProjectData(), null, 2);
+  }
+
+  // Browser download of the project file — the fallback when no projects
+  // folder is connected (see app-projects-folder.js).
+  function downloadProject(){
+    const json = projectJson();
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -105,10 +110,10 @@
         // configurator-import.js.
         const { data, warnings } = ConfiguratorImport.parseText(reader.result);
         applyProjectData(data);
-        // Loading a project from disk is a new work session, distinct
-        // from whatever was open before — see app-history.js.
-        if (UI.startNewHistorySession) UI.startNewHistorySession();
-        if (UI.upsertHistoryEntry) UI.upsertHistoryEntry();
+        // A file picked or dropped by hand isn't tied to the projects
+        // folder: "Сохранить" will write it to <order>/<order>.json there,
+        // asking first if that file already exists (app-projects-folder.js).
+        if (UI.setProjectLink) UI.setProjectLink(null);
         if (warnings.length) alert('Проект загружен, но:\n• ' + warnings.join('\n• '));
       } catch (err) {
         alert('Не удалось загрузить проект: ' + err.message);
@@ -133,7 +138,7 @@
   document.addEventListener('click', (e) => {
     if (!el('exportSplit').contains(e.target)) UI.closeExportMenu();
   });
-  el('saveProjectBtn').addEventListener('click', saveProject);
+  // saveProjectBtn is wired in app-projects-folder.js (folder or download).
   el('loadProjectBtn').addEventListener('click', () => el('loadProjectInput').click());
   el('loadProjectInput').addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
@@ -191,4 +196,6 @@
   // sitting in the form.
   UI.buildProjectData = buildProjectData;
   UI.applyProjectData = applyProjectData;
+  UI.projectJson = projectJson;
+  UI.downloadProject = downloadProject;
 })();
