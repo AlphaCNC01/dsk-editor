@@ -7,6 +7,7 @@
 //   node tools/check-elements.js                     validate only
 //   node tools/check-elements.js --snapshot f.json   validate + write snapshot
 //   node tools/check-elements.js --compare f.json    validate + compare
+//     [--bulge-eps 1e-4]  looser tolerance for bulges only
 //
 // Compared per element/variant: the expanded `parts` (contour + layer).
 // Two contours are equal if they describe the same closed loop: any start
@@ -40,6 +41,28 @@ function collect(){
   return out;
 }
 
+// World-space output of every element that has variants, for one fixed
+// sample layout: each variant placed once (embeddables: centre anchor, no
+// rotation; underframe: every type with fixed insets). Catches changes in
+// an element's own build logic, not just in its variant data.
+function collectWorld(){
+  const out = {};
+  const base = { W: 2000, H: 1000 };
+  for (const el of Elements.all()) {
+    if (!el.VARIANTS) continue;
+    for (const key of Object.keys(el.VARIANTS)) {
+      const p = el.paramsKey
+        ? { ...base, [el.paramsKey]: [{ type: key, anchor: 'center', insetX: 0, insetY: 0 }] }
+        : { ...base, underframeType: key, underframeInsetH: 50, underframeInsetV: 10 };
+      out[`world:${el.id}/${key}`] = el.buildContours(p).map(e => ({
+        layer: e.layer,
+        verts: e.contour.map(v => ({ x: v.x, y: v.y, bulge: v.bulge || 0 })),
+      }));
+    }
+  }
+  return out;
+}
+
 function validate(all){
   const errors = [];
   for (const [id, parts] of Object.entries(all)) {
@@ -60,7 +83,10 @@ function validate(all){
 }
 
 const near = (a, b) => Math.abs(a - b) < EPS;
-const sameVert = (a, b) => near(a.x, b.x) && near(a.y, b.y) && near(a.bulge, b.bulge);
+// --bulge-eps: tolerance for bulges only, to accept rounded literals like
+// 0.4142 being replaced by the exact tan(pi/8) of a 90 degree arc.
+const BULGE_EPS = parseFloat(opt('--bulge-eps')) || EPS;
+const sameVert = (a, b) => near(a.x, b.x) && near(a.y, b.y) && Math.abs(a.bulge - b.bulge) < BULGE_EPS;
 
 // The loop as (point, bulge of the segment leaving it). Reversing it walks
 // the points backwards and each segment's bulge moves to its other end,
@@ -104,10 +130,11 @@ function compare(before, after){
   return diffs;
 }
 
-const current = collect();
-const errors = validate(current);
+const local = collect();
+const errors = validate(local);
+const current = { ...local, ...collectWorld() };
 errors.forEach(e => console.error('ERROR ' + e));
-console.log(`${Object.keys(current).length} variants checked, ${errors.length} errors`);
+console.log(`${Object.keys(local).length} variants checked, ${errors.length} errors`);
 
 const snap = opt('--snapshot');
 if (snap) {

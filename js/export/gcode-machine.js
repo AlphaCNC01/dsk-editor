@@ -68,7 +68,7 @@ const GCodeMachine = (() => {
   //     centers points the offset curves are centred on (arc fitter hints)
   //     verts   exact {x, y, bulge} vertices, CCW (cavalier input), or null
 
-  // A circle is authored as two bulge:1 vertices (see js/elements/hole.js).
+  // A circle is authored as two bulge:1 vertices (see js/core/holes.js).
   // Offsetting a circle is just changing its radius, so circles skip
   // tessellation and offsetting and are cut as real G2/G3 arcs.
   function isCircleContour(contour){

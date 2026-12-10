@@ -175,7 +175,7 @@
         <select id="underframeType">
           <option value="none">Нет подстолья</option>
           <!-- '60'/'70' options are generated at load time from
-               UNDERFRAME_VARIANTS in js/elements/underframe.js, so a new
+               the variants in js/elements/underframe.js, so a new
                underframe size only needs adding there, not here. -->
         </select>
       </div>
@@ -200,11 +200,15 @@
 <script defer src="js/core/geo.js"></script>
 <script defer src="js/core/routing.js"></script>
 <script defer src="js/core/layers.js"></script>
+<script defer src="js/core/shapes.js"></script>
+<script defer src="js/core/holes.js"></script>
 <script defer src="js/core/elements.js"></script>
 <script defer src="js/core/drawing.js"></script>
-<!-- Elements -->
-<script defer src="js/elements/tabletop.js"></script>
-<script defer src="js/elements/hole.js"></script>
+<script defer src="js/elements/logic/tabletop.js"></script>
+<!-- Element data files: every js/elements/*.js, one defineElement() each.
+     Kept in sync with the folder by tools/register-elements.js and by the
+     geometry editor; order = order of UI sections and drawing. -->
+<!-- elements:begin -->
 <script defer src="js/elements/underframe.js"></script>
 <script defer src="js/elements/pult.js"></script>
 <script defer src="js/elements/wireless-charger.js"></script>
@@ -215,7 +219,10 @@
 <script defer src="js/elements/usb-charger.js"></script>
 <script defer src="js/elements/usb-hub.js"></script>
 <script defer src="js/elements/cable-pocket.js"></script>
-<script defer src="js/elements/cable-channels.js"></script>
+<!-- elements:end -->
+<!-- Element logic that reads the data files above -->
+<script defer src="js/elements/logic/underframe.js"></script>
+<script defer src="js/elements/logic/cable-channels.js"></script>
 <!-- Render and export -->
 <script defer src="js/render/dimensions.js"></script>
 <script defer src="js/render/svg.js"></script>

@@ -1,28 +1,23 @@
-// ============================================================================
-// Element: Блок розеток (outlet block). Vector data imported from an
-// ArtCAM-exported SVG the same way as the other inserts — see the
-// wireless charger's comment for the winding/flip verification method,
-// applied identically here. Two contours: the outer physical top face
-// (larger rectangle, on OUTLET_BLOCK_TOP — see layers.js for why this
-// gets its own layer instead of the shared PHYSICAL one) and an inner
-// cutout (the actual hole the block sits in). Positioned via a single
-// anchor + center inset, same contract as every other center-anchored
-// element in this app. Default: 300mm right and 115mm down from the
-// top-left corner.
-// ============================================================================
-const OUTLET_BLOCK_VARIANTS = registerSimpleEmbeddable({
+// Element data file: geometry and metadata only, one defineElement() call.
+// Edit it in the geometry editor (geometry-editor/index.html) or by hand,
+// keeping this layout: the editor rewrites the whole file on save.
+// Format: js/elements/GUIDE.md, shapes: js/core/shapes.js.
+defineElement({
   id: 'outletBlock',
   paramsKey: 'outletBlocks',
   defaultVariant: 'standard',
+  notes: `Блок розеток. Данные из ArtCAM SVG. Внешний контур — видимая верхняя панель (свой слой OUTLET_BLOCK_TOP, чтобы превью могло заливать только её), внутренний — вырез, в который ставится блок.`,
+  ui: { label: 'Блоки розеток', addLabel: 'Добавить блок розеток', defaults: { anchor: 'topLeft', insetX: 300, insetY: 115 } },
   variants: {
     standard: {
       sku: 'Block',
       label: 'Блок розеток 220В+USB+Type-C',
       supplierSku: '',
       supplierMark: '',
-      parts: [
-      { verts: [{x:-133.5,y:60.0,bulge:0},{x:-133.5,y:-60.0,bulge:0},{x:133.5,y:-60.0,bulge:0},{x:133.5,y:60.0,bulge:0}], layer: 'OUTLET_BLOCK_TOP' },
-      { verts: [{x:117.5,y:-55.5,bulge:0},{x:117.5,y:55.5,bulge:0},{x:-117.5,y:55.5,bulge:0},{x:-117.5,y:-55.5,bulge:0}], layer: 'CUTOUT' },
-    ] },
+      shapes: [
+        { type: 'rect', x: 0, y: 0, w: 267, h: 120, layer: 'OUTLET_BLOCK_TOP' },
+        { type: 'rect', x: 0, y: 0, w: 235, h: 111, layer: 'CUTOUT' },
+      ],
+    },
   },
 });
