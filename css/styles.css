@@ -170,6 +170,47 @@
     color:var(--accent);
     padding:0 6px;
   }
+  /* Section tints: each panel section gets its own hue (a faint wash
+     over the background and border, legend in the same color) so
+     the long list of sections is easy to scan. The hue is tied to the
+     section key, not its position, so adding a section doesn't recolor the
+     others; hues are spread so neighbours in the panel order differ
+     clearly. A section without an entry here (a new element) keeps the
+     default look — add a line for it. */
+  fieldset[data-section]{
+    --wash:hsl(var(--hue) 40% 50% / .05);
+    border-color:hsl(var(--hue) 22% 28% / .8);
+    background:linear-gradient(var(--wash), var(--wash)), var(--panel-2);
+  }
+  /* Instance cards inside a section get the same faint wash, so the
+     whole section reads as one color. */
+  fieldset[data-section] .instance-row{
+    background:linear-gradient(var(--wash), var(--wash)), var(--panel-2);
+    border-color:hsl(var(--hue) 18% 26% / .8);
+  }
+  fieldset[data-section] > legend{ color:hsl(var(--hue) 45% 66%); }
+  fieldset[data-section] > .btn-add{
+    color:hsl(var(--hue) 45% 66%);
+    border-color:hsl(var(--hue) 25% 36%);
+  }
+  fieldset[data-section] > .btn-add:hover{
+    background:hsl(var(--hue) 40% 50% / .08);
+    border-color:hsl(var(--hue) 35% 50%);
+  }
+  fieldset[data-section="tabletop"]     { --hue:205; }
+  fieldset[data-section="ergo"]         { --hue:120; }
+  fieldset[data-section="underframe"]   { --hue:270; }
+  fieldset[data-section="topNotches"]   { --hue:0;   }
+  fieldset[data-section="pults"]        { --hue:175; }
+  fieldset[data-section="chargers"]     { --hue:55;  }
+  fieldset[data-section="outletBlocks"] { --hue:235; }
+  fieldset[data-section="phoneStands"]  { --hue:325; }
+  fieldset[data-section="trays"]        { --hue:145; }
+  fieldset[data-section="pullouts"]     { --hue:85;  }
+  fieldset[data-section="usbChargers"]  { --hue:300; }
+  fieldset[data-section="usbHubs"]      { --hue:190; }
+  fieldset[data-section="cablePockets"] { --hue:40;  }
+  fieldset[data-section="pcHolders"]    { --hue:255; }
   .field{ margin-bottom:12px; }
   .field:last-child{ margin-bottom:0; }
   .field label{

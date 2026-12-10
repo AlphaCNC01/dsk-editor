@@ -194,6 +194,8 @@
     const addBtnId = `add${key.charAt(0).toUpperCase()}${key.slice(1)}Btn`;
     if (!document.getElementById(containerId)) {
       const fieldset = document.createElement('fieldset');
+      // Picks the section's tint from css/styles.css (fieldset[data-section=…]).
+      fieldset.dataset.section = key;
       fieldset.innerHTML = `
         <legend>${label}</legend>
         <div id="${containerId}"></div>
