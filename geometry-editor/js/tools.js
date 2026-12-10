@@ -333,5 +333,5 @@ const Tools = (() => {
     set('select');
   }
 
-  return { init, set, current, onChange, key, options, NAMES, cancel, get pointer(){ return pointer; }, get state(){ return st; } };
+  return { init, set, current, onChange, key, options, NAMES, cancel, get pointer(){ return pointer; } };
 })();

@@ -101,6 +101,57 @@ type selector picks it up automatically (`sku — label`).
 Saved projects store variant keys and positions only, so geometry can change
 freely; renaming or removing a variant key breaks old projects that use it.
 
+## Geometry editor
+
+`geometry-editor/index.html` (Chrome or Edge; from `file://` or the hosted
+app). «Выбрать папку проекта» → the repository folder: from then on «Сохранить»
+(Ctrl+S) writes the data file in place, and «Новый элемент» creates and
+registers a new one. Without folder access (Firefox, Safari) the file is
+downloaded instead and has to be copied into `js/elements/` by hand.
+
+- «Холст»: draw and edit shapes (tools V R C S H P M, snapping, numeric
+  properties on the right, undo per element); «Импорт SVG» adds shapes from an
+  SVG file, recognising circles and rectangles.
+- «Код»: the data file's text, editable; changes apply to the canvas.
+- «Чертёж»: the variant's drawing sheet (below).
+
+The editor checks a variant before saving (known layers and hole kinds,
+positive sizes) and asks before overwriting a file changed on disk since it
+was loaded.
+
+## Drawing sheet
+
+`js/core/element-sheet.js` draws one variant on an A4/A3 sheet: geometry to a
+standard scale, overall size, ordinate dimensions from `(0,0)` (centres of
+holes, circles, rects and slots; straight axis-parallel edges of paths), a
+table of shapes (size, centre, machining from `Layers`) and a title block
+(`label`, `sku`, `supplierSku`/`supplierMark`). Lines on layers with
+`machining` are drawn solid, reference layers dashed.
+
+- In the editor: tab «Чертёж» → SVG, PNG, DXF (geometry 1:1 in mm, sheet on
+  `DIMENSIONS`), «Печать / PDF» (prints true to scale at 100 %).
+- From the command line:
+  `node tools/sheet.js` lists elements and variants;
+  `node tools/sheet.js <id> [variant] -o out.svg|out.png|out.dxf`
+  `[--format A4|A3] [--orientation landscape|portrait] [--scale 1:2]`
+  (PNG via headless Chrome/Edge).
+
+What the sheet dimensions comes from the primitives, which is one more reason
+to prefer `rect`/`circle`/`slot`/`hole` over `path`.
+
+## Checks
+
+- `node tools/check-elements.js` validates every variant of every registered
+  element (layers, closed contours, non-zero size, hole kinds).
+- `node tools/register-elements.js --check` reports data files that aren't
+  registered (or registrations without a file).
+- Before a refactor that must not change geometry:
+  `node tools/check-elements.js --snapshot <file>` before, `--compare <file>`
+  after (any start vertex / direction of a contour counts as equal).
+- `node tools/app-fingerprint.js > out.json` opens the real app headless with
+  every variant placed and prints contours, dimensions, G-code moves and console
+  errors; diff two of them to prove a change didn't alter the app's output.
+
 ## Cable channels
 
 An element can be a channel **source** or **target** through its variant's
