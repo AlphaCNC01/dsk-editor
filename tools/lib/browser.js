@@ -19,21 +19,36 @@ const CANDIDATES = [
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
+// Starts the browser with a fresh profile on a port it picks itself (read
+// back from DevToolsActivePort: no collisions with a port still held by a
+// browser that is shutting down). Returns null if it doesn't come up.
+async function launch(exe){
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'dsk-cdp-'));
+  const proc = spawn(exe, [
+    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+    '--allow-file-access-from-files', '--no-first-run', '--no-default-browser-check', 'about:blank',
+  ], { stdio: 'ignore' });
+  const portFile = path.join(profile, 'DevToolsActivePort');
+  for (let i = 0; i < 100; i++) {
+    await sleep(150);
+    try {
+      const port = parseInt(fs.readFileSync(portFile, "utf8"), 10); // first line: the port
+      const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+      if (targets.some(t => t.type === 'page')) return { proc, profile, targets };
+    } catch {}
+  }
+  proc.kill();
+  await sleep(300);
+  try { fs.rmSync(profile, { recursive: true, force: true }); } catch {}
+  return null;
+}
+
 async function openPage(file, { wait = 1500 } = {}){
   const exe = CANDIDATES.find(p => fs.existsSync(p));
   if (!exe) throw new Error('Chrome/Edge not found (set CHROME_PATH)');
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'dsk-cdp-'));
-  const port = 9300 + Math.floor(Math.random() * 500);
-  const proc = spawn(exe, [
-    '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
-    '--allow-file-access-from-files', '--no-first-run', '--no-default-browser-check', 'about:blank',
-  ], { stdio: 'ignore' });
-
-  let targets;
-  for (let i = 0; i < 50 && !targets; i++) {
-    try { targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); } catch { await sleep(200); }
-  }
-  if (!targets) throw new Error('browser did not start');
+  const started = (await launch(exe)) || (await launch(exe));
+  if (!started) throw new Error('browser did not start');
+  const { proc, profile, targets } = started;
   const page = targets.find(t => t.type === 'page');
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });

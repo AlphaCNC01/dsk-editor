@@ -10,7 +10,8 @@
 //     format: 'auto'|'A4'|'A3', orientation: 'auto'|'landscape'|'portrait',
 //     scale: 'auto'|number (paper mm per element mm, e.g. 0.5 = 1:2), date });
 //   ElementSheet.toSVG(sheet)   SVG text, sized in mm: prints true to scale
-//   ElementSheet.toDXF(sheet)   DXF text, element geometry 1:1 in mm (the
+//   ElementSheet.toDXF(sheet)   DXF bytes (Uint8Array, code page ANSI_1251),
+//                               element geometry 1:1 in mm (the
 //                               sheet frame and annotations scaled to match)
 //
 // Sheet items are in paper mm, Y up, (0,0) = the sheet's bottom-left corner:
@@ -486,7 +487,8 @@ const ElementSheet = (() => {
           align: it.anchor === 'start' ? 'left' : it.anchor === 'end' ? 'right' : 'center' });
       }
     }
-    return ExportDXF.build(entries, texts);
+    // cp1251 bytes, ready to save (see ExportDXF on R12 and Cyrillic)
+    return ExportDXF.toBytes(ExportDXF.build(entries, texts, { cyrillic: true }));
   }
 
   return { build, toSVG, toDXF, FORMATS, SCALES, scaleText, cutText };

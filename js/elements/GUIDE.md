@@ -129,7 +129,7 @@ table of shapes (size, centre, machining from `Layers`) and a title block
 `machining` are drawn solid, reference layers dashed.
 
 - In the editor: tab «Чертёж» → SVG, PNG, DXF (geometry 1:1 in mm, sheet on
-  `DIMENSIONS`), «Печать / PDF» (prints true to scale at 100 %).
+  `DIMENSIONS`, text in code page ANSI_1251), «Печать / PDF» (prints true to scale at 100 %).
 - From the command line:
   `node tools/sheet.js` lists elements and variants;
   `node tools/sheet.js <id> [variant] -o out.svg|out.png|out.dxf`
@@ -148,6 +148,10 @@ to prefer `rect`/`circle`/`slot`/`hole` over `path`.
 - Before a refactor that must not change geometry:
   `node tools/check-elements.js --snapshot <file>` before, `--compare <file>`
   after (any start vertex / direction of a contour counts as equal).
+- `node tools/editor-smoke.js` drives the geometry editor headless with real
+  mouse/keyboard events (drawing, snapping, handles, undo, operations, code and
+  sheet tabs, saving against an in-memory copy of the files); run it after
+  changing the editor or `js/core/`.
 - `node tools/app-fingerprint.js > out.json` opens the real app headless with
   every variant placed and prints contours, dimensions, G-code moves and console
   errors; diff two of them to prove a change didn't alter the app's output.
