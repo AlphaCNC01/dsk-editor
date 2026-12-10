@@ -20,6 +20,15 @@
 //
 // Any shape may carry `name` (shown in the editor and on the drawing).
 // Every primitive expands to a closed CCW loop.
+//
+// Instance parameters: an element may declare `params` (defineElement),
+// numbers set per placed instance in the app (a bracket spacing, the size
+// of the part it holds). The file keeps the geometry at the defaults; each
+// parameter lists the named shapes it changes and how:
+//   { key: 'spacing', label: 'Расстояние', default: 400, min?: 0,
+//     drives: [{ shape: 'задняя полка', field: 'y', k?: 1 }, ...] }
+// A value v adds k * (v - default) to `field` of every shape with that
+// `name` (applyParams); checkParams validates the declarations.
 // ============================================================================
 const Shapes = (() => {
   const QUARTER = Math.tan(Math.PI / 8); // bulge of a 90 degree arc
@@ -133,5 +142,56 @@ const Shapes = (() => {
     return k ? [k.holeLayer, k.csLayer] : [];
   }
 
-  return { TYPES, QUARTER, toParts, shapeToParts, toPath, bounds, partsBounds, layersOf };
+  // Shapes with instance parameter values applied (values[key]; missing,
+  // null or default = unchanged). Shapes whose size drops to zero or below
+  // are left out.
+  function applyParams(shapes, params, values){
+    if (!params || !params.length || !values) return shapes;
+    let changed = false;
+    const out = shapes.map(s => {
+      let c = s;
+      for (const prm of params) {
+        const v = values[prm.key];
+        if (v == null || v === prm.default || !Number.isFinite(v)) continue;
+        for (const dr of prm.drives) {
+          if (dr.shape !== s.name) continue;
+          if (c === s) c = { ...s };
+          c[dr.field] = (c[dr.field] || 0) + (dr.k == null ? 1 : dr.k) * (v - prm.default);
+          changed = true;
+        }
+      }
+      return c;
+    });
+    return changed ? out.filter(s => !['w', 'h', 'd'].some(f => f in s && !(s[f] > 0))) : shapes;
+  }
+
+  const PARAM_KEY = /^[a-z][A-Za-z0-9]*$/;
+  const NUMERIC_FIELDS = { rect: ['x', 'y', 'w', 'h', 'r', 'angle'], circle: ['x', 'y', 'd'], slot: ['x', 'y', 'w', 'd', 'angle'], hole: ['x', 'y'] };
+  // -> [messages] for an element's `params` against its variants.
+  function checkParams(params, variants){
+    if (params == null) return [];
+    if (!Array.isArray(params)) return ['params: должен быть массив'];
+    const out = [], seen = new Set();
+    params.forEach((prm, i) => {
+      const where = `params[${i}]${prm && prm.key ? ' «' + prm.key + '»' : ''}`;
+      if (!prm || !PARAM_KEY.test(prm.key || '')) { out.push(`${where}: key — латиница в camelCase`); return; }
+      if (seen.has(prm.key)) out.push(`${where}: key повторяется`);
+      seen.add(prm.key);
+      if (['type', 'anchor', 'insetX', 'insetY', 'rotation', 'mirror', 'dimensionsOn', 'cableTarget'].includes(prm.key)) out.push(`${where}: key занят полем экземпляра`);
+      if (!prm.label) out.push(`${where}: нет label`);
+      if (!Number.isFinite(prm.default)) out.push(`${where}: default должен быть числом`);
+      if (!Array.isArray(prm.drives) || !prm.drives.length) { out.push(`${where}: нет drives`); return; }
+      for (const dr of prm.drives) {
+        if (dr.k != null && !Number.isFinite(dr.k)) out.push(`${where}: k должен быть числом`);
+        for (const [vk, v] of Object.entries(variants || {})) {
+          const hit = (v.shapes || []).filter(s => s.name === dr.shape);
+          if (!hit.length) out.push(`${where}: в варианте ${vk} нет фигуры «${dr.shape}»`);
+          for (const s of hit) if (!(NUMERIC_FIELDS[s.type] || []).includes(dr.field)) out.push(`${where}: у фигуры «${dr.shape}» (${s.type}) нет числового поля «${dr.field}»`);
+        }
+      }
+    });
+    return out;
+  }
+
+  return { TYPES, QUARTER, applyParams, checkParams, toParts, shapeToParts, toPath, bounds, partsBounds, layersOf };
 })();

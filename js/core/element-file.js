@@ -18,7 +18,7 @@ const ElementFile = (() => {
 // Format: js/elements/GUIDE.md, shapes: js/core/shapes.js.
 `;
 
-  const DEF_ORDER = ['id', 'paramsKey', 'defaultVariant', 'notes', 'ui', 'variants'];
+  const DEF_ORDER = ['id', 'paramsKey', 'defaultVariant', 'notes', 'ui', 'params', 'variants'];
   const VARIANT_ORDER = ['sku', 'label', 'supplierSku', 'supplierMark', 'notes'];
   const SHAPE_ORDER = {
     rect:   ['type', 'name', 'x', 'y', 'w', 'h', 'r', 'angle', 'layer'],
@@ -102,6 +102,10 @@ const ElementFile = (() => {
         lines.push('  variants: {');
         for (const [name, v] of Object.entries(def.variants)) lines.push(variant(name, v, '    '));
         lines.push('  },');
+      } else if (k === 'params' && Array.isArray(def.params)) {
+        lines.push('  params: [');
+        for (const prm of def.params) lines.push(`    ${inline(prm)},`);
+        lines.push('  ],');
       } else if (k === 'notes') {
         lines.push(`  notes: ${template(def.notes)},`);
       } else {

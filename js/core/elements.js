@@ -193,7 +193,7 @@ function embeddableLocalDirToWorld(localDir, instance, p){
 //                always fixed regardless of what's configured, both
 //                handled here rather than baking USB-charger-specific
 //                logic into the shared buildContours below.
-function registerSimpleEmbeddable({ id, paramsKey, variants, defaultVariant }){
+function registerSimpleEmbeddable({ id, paramsKey, variants, defaultVariant, params }){
   function buildContours(p){
     const instances = p[paramsKey] || [];
     const entries = [];
@@ -202,7 +202,10 @@ function registerSimpleEmbeddable({ id, paramsKey, variants, defaultVariant }){
       if (!data) continue;
       const { center, rotation, mirror } = resolveEmbeddableWorldTransform(instance, p);
 
-      for (const { verts, layer } of data.parts){
+      // Instance parameters (see Shapes.applyParams) rebuild the parts.
+      const shapes = params && data.shapes ? Shapes.applyParams(data.shapes, params, instance) : null;
+      const parts = shapes && shapes !== data.shapes ? Shapes.toParts(shapes) : data.parts;
+      for (const { verts, layer } of parts){
         // All transforms (mirror, rotate) are applied relative to (0,0).
         const placed = Geo.translate(Geo.rotate(Geo.mirror(verts, mirror), rotation), center.x, center.y);
         entries.push({ contour: placed, layer });
@@ -220,7 +223,7 @@ function registerSimpleEmbeddable({ id, paramsKey, variants, defaultVariant }){
   // elements to be silently skipped before).
   // `defaultVariant` is exposed too so the UI (createEmbeddableManager)
   // can build the type selector and the new-instance default on its own.
-  Elements.register({ id, paramsKey, buildContours, VARIANTS: variants, defaultVariant });
+  Elements.register({ id, paramsKey, buildContours, VARIANTS: variants, defaultVariant, params });
   return variants;
 }
 
@@ -232,6 +235,8 @@ function registerSimpleEmbeddable({ id, paramsKey, variants, defaultVariant }){
 //   {
 //     id, paramsKey?, defaultVariant, notes?,
 //     ui?: { label, addLabel, defaults: { anchor, insetX, insetY }, dimensionsDefault? },
+//     params?: [{ key, label, default, min?, drives }],  per-instance numbers
+//                (see Shapes.applyParams), shown as fields in the app
 //     variants: { key: { sku, label, supplierSku, supplierMark, notes?,
 //                        cableNode?, ...other data, shapes: [...] } },
 //   }
@@ -261,7 +266,7 @@ function defineElement(def){
   });
   Elements.define(def);
   if (def.paramsKey) {
-    registerSimpleEmbeddable({ id: def.id, paramsKey: def.paramsKey, variants: def.variants, defaultVariant: def.defaultVariant });
+    registerSimpleEmbeddable({ id: def.id, paramsKey: def.paramsKey, variants: def.variants, defaultVariant: def.defaultVariant, params: def.params });
   }
   return def.variants;
 }

@@ -179,6 +179,35 @@
     }
   });
 
+  // PC holder (подвес для системного блока): hangs under the tabletop just
+  // inside the underframe's right leg. Its (0,0) is on the PC's front face,
+  // level with the holder's outer (right) side, so insetY is how far the
+  // PC's front sits back from the front edge and the default insetX is the
+  // underframe's horizontal inset + the width of the leg's top rail (from
+  // the chosen underframe's geometry) + a small gap. Bracket spacing and PC
+  // size are the element's own instance parameters (js/elements/pc-holder.js).
+  const RAIL_GAP = 5;
+  // Width of the leg's top rail (the part under the tabletop along its
+  // depth): the leg's tall shapes (>= 60 % of the leg's depth) starting at
+  // its outer edge. The foot (RH60's long slot) starts further in and isn't
+  // under the tabletop, so it doesn't count.
+  function underframeRailWidth(type){
+    const data = type && Elements.def('underframe').variants[type];
+    if (!data) return 0;
+    const all = Shapes.bounds(data.shapes);
+    const rails = data.shapes.filter(s => s.type !== 'hole').map(s => Shapes.bounds([s]))
+      .filter(b => b.minX <= 1 && b.maxY - b.minY >= 0.6 * (all.maxY - all.minY));
+    return rails.length ? Math.max(...rails.map(b => b.maxX)) : 0;
+  }
+  const pcHolderMgr = UI.createEmbeddableManager({
+    key: 'pcHolders', label: 'Подвесы для ПК', addLabel: 'Добавить подвес',
+    defaults: {
+      anchor: 'bottomRight',
+      insetX: (inst, p) => Math.round((p.underframeInsetH || 0) + underframeRailWidth(p.underframeType) + RAIL_GAP),
+      insetY: 50
+    }
+  });
+
   // Top notches (T-slot / rectangular cutouts milled into the tabletop's
   // own top edge) — see the topNotchMgr declaration near the top of this
   // file, right after the comment block, and its own entry in
@@ -244,6 +273,7 @@
     { key: 'pullouts', mgr: pulloutMgr },
     { key: 'usbChargers', mgr: usbChargerMgr },
     { key: 'usbHubs', mgr: usbHubMgr },
+    { key: 'pcHolders', mgr: pcHolderMgr },
     { key: 'cablePockets', mgr: cablePocketMgr },
   ];
 

@@ -64,6 +64,29 @@ Use primitives wherever the shape is one: they keep the real dimensions
 (w, h, r, d), which the editor edits and the drawing dimensions. Use `path` for
 traced outlines (SVG imports etc.).
 
+### Instance parameters
+
+Some elements need a number per placed instance — the spacing of two
+brackets, the size of the part they hold (see `js/elements/pc-holder.js`).
+Declare them in `params`; the file's shapes stay at the defaults, and each
+parameter lists the **named** shapes it changes:
+
+```js
+params: [
+  { key: 'spacing', label: 'Между кронштейнами (по центрам)', default: 400, min: 100,
+    drives: [{ shape: 'задняя полка', field: 'y' }, { shape: 'системный блок', field: 'y', k: 0.5 }] },
+  { key: 'pcWidth', label: 'Ширина системного блока', default: 215, drives: [{ shape: 'системный блок', field: 'w' }] },
+],
+```
+
+A value `v` adds `k × (v − default)` (k defaults to 1) to `field` of every
+shape with that `name` — so a parameter can move shapes (`x`, `y`) or resize
+them (`w`, `h`, `d`; a rect grows about its centre). The app shows one number
+field per parameter in the element's section (empty = default) and stores
+the values in the project. The editor and the drawing sheet show the
+defaults. `node tools/check-elements.js` checks the declarations and the
+geometry with every parameter changed.
+
 ### Layers
 
 `layer` picks the colour in preview/exports and how the contour is machined

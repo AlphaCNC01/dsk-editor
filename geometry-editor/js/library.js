@@ -78,6 +78,7 @@ const Library = (() => {
       if (!Array.isArray(v.shapes)) { out.push(`${k}: нет shapes`); continue; }
       v.shapes.forEach((s, i) => { const m = checkShape(s); if (m) out.push(`${k}, фигура ${i + 1}: ${m}`); });
     }
+    out.push(...Shapes.checkParams(def.params, def.variants));
     return out;
   }
 

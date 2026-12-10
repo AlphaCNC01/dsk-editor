@@ -132,6 +132,19 @@ function compare(before, after){
 
 const local = collect();
 const errors = validate(local);
+// Instance parameters: declarations, and the geometry at a changed value
+// (every parameter at default + 10) still validates.
+const Shapes = get('Shapes');
+for (const def of Elements.allDefs()) {
+  for (const m of Shapes.checkParams(def.params, def.variants)) errors.push(`${def.id}: ${m}`);
+  if (!Array.isArray(def.params) || !def.params.length) continue;
+  const values = Object.fromEntries(def.params.map(p => [p.key, p.default + 10]));
+  const moved = {};
+  for (const [key, v] of Object.entries(def.variants)) {
+    moved[`${def.id}/${key} (params +10)`] = Shapes.toParts(Shapes.applyParams(v.shapes, def.params, values));
+  }
+  errors.push(...validate(moved));
+}
 const current = { ...local, ...collectWorld() };
 errors.forEach(e => console.error('ERROR ' + e));
 console.log(`${Object.keys(local).length} variants checked, ${errors.length} errors`);

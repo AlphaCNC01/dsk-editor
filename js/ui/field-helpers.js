@@ -217,6 +217,9 @@
     // file is then enough for it to appear in the UI. A single-variant
     // element gets no selector.
     const element = Elements.all().find(e => e.paramsKey === key);
+    // Instance parameters (the element's `params`, see Shapes.applyParams):
+    // one number field each; empty = the parameter's default.
+    const params = cfg.params || (element && element.params) || [];
     let typeSelector = cfg.typeSelector || null;
     if (!typeSelector && element && element.VARIANTS && Object.keys(element.VARIANTS).length > 1) {
       typeSelector = {
@@ -320,6 +323,13 @@
             </div>`;
         }
         html += insetFieldsHtml(idx, inst);
+        if (params.length) {
+          html += '<div class="field-col">' + params.map(prm => `
+            <div class="field">
+              <label>${prm.label} <span class="unit">мм</span></label>
+              <input type="number" data-field="${prm.key}" data-idx="${idx}" value="${inst[prm.key] != null ? inst[prm.key] : ''}" placeholder="${prm.default}"${prm.min != null ? ` min="${prm.min}"` : ''} step="1">
+            </div>`).join('') + '</div>';
+        }
         if (cableTargetLabel && (!cableTargetWhen || cableTargetWhen(inst))) {
           html += cableTargetSelectHtml(idx, inst, cableTargetLabel);
         }
@@ -359,11 +369,13 @@
     // the app only ever deals in concrete numbers, never null-or-default.
     mgr.resolveItems = (p) => mgr.items.map(it => {
       const d = defaultsForType(it.type);
-      return {
+      const out = {
         ...it,
         insetX: it.insetX != null ? it.insetX : evalVal(d.insetX, it, p),
         insetY: it.insetY != null ? it.insetY : evalVal(d.insetY, it, p)
       };
+      for (const prm of params) if (out[prm.key] == null) out[prm.key] = prm.default;
+      return out;
     });
 
     return mgr;

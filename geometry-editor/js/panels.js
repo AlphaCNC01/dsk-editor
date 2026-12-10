@@ -272,12 +272,15 @@ const Panels = (() => {
     return out;
   }
   function jsonField(label, value, set, key){
+    const array = Array.isArray(value);
     const has = value && Object.keys(value).length;
     return text(label, has ? JSON.stringify(value, null, 1).replace(/\n\s*/g, ' ') : '', (t) => {
-      const parsed = t.trim() ? JSON.parse(t) : {};
-      if (typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Нужен объект { ... }');
+      const parsed = t.trim() ? JSON.parse(t) : (array ? [] : {});
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed) !== array) throw new Error(array ? 'Нужен массив [ ... ]' : 'Нужен объект { ... }');
       set(parsed);
-    }, { key, multiline: true, mono: true, placeholder: '{ "cableNode": { "x": 0, "y": 0, "dir": { "x": 0, "y": 1 } } }' });
+    }, { key, multiline: true, mono: true, placeholder: array
+      ? '[ { "key": "spacing", "label": "…", "default": 400, "drives": [ { "shape": "…", "field": "y" } ] } ]'
+      : '{ "cableNode": { "x": 0, "y": 0, "dir": { "x": 0, "y": 1 } } }' });
   }
 
   function renderVariant(){
@@ -323,6 +326,11 @@ const Panels = (() => {
         if (Object.keys(obj).length) df.ui = obj; else delete df.ui;
       }), 'ui') : null,
       d.paramsKey ? h('div', { class: 'hint' }, 'ui: { label, addLabel, defaults: { anchor, insetX, insetY } } — если у элемента нет ручного менеджера в js/ui/element-managers.js.') : null,
+      d.paramsKey ? jsonField('params — параметры экземпляра (JSON)', d.params || [], (arr) => Doc.change((v, df) => {
+        if (!Array.isArray(arr)) throw new Error('params — массив');
+        if (arr.length) df.params = arr; else delete df.params;
+      }), 'params') : null,
+      d.paramsKey ? h('div', { class: 'hint' }, 'params: [{ key, label, default, drives: [{ shape: имя фигуры, field: x|y|w|h|d, k? }] }] — числа, которые задаются у каждого экземпляра в приложении; геометрия в файле — при значениях default.') : null,
     );
   }
 

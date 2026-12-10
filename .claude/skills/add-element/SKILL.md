@@ -84,6 +84,9 @@ Ask all open questions in one message.
   `defaults: { anchor, insetX, insetY }`) unless the UI section needs computed
   defaults — then a hand-written manager in `js/ui/element-managers.js`
   (GUIDE "Adding an element", step 3).
+- Sizes the user wants to set per placed instance (a spacing, the size of
+  the part held): `params` (GUIDE "Instance parameters") — give the shapes
+  they drive a `name`. Prefer a fixed size unless the user asks for this.
 - New variant: a new key in `variants` of the existing file. Variant keys are
   stored in users' saved projects: **never rename or remove an existing key**.
 - New layer (if agreed): add it to the registry in `js/core/layers.js`
