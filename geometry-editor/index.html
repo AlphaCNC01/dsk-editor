@@ -23,6 +23,7 @@
   <nav id="tabs">
     <button class="tab active" data-tab="canvas">Холст</button>
     <button class="tab" data-tab="code">Код</button>
+    <button class="tab" data-tab="sheet">Чертёж</button>
   </nav>
   <div class="spacer"></div>
   <button class="btn" id="folderBtn"></button>
@@ -67,6 +68,20 @@
         <button class="btn" id="zoomOut" title="Уменьшить">−</button>
         <button class="btn" id="zoomFit" title="Показать всё (F)">⤢</button>
         <button class="btn" id="zoomIn" title="Увеличить">+</button>
+      </div>
+      <div id="sheetPane" hidden>
+        <div id="sheetBar">
+          <label class="opt">Формат <select id="sheetFormat"><option value="auto">авто</option><option>A4</option><option>A3</option></select></label>
+          <label class="opt">Ориентация <select id="sheetOrient"><option value="auto">авто</option><option value="landscape">альбомная</option><option value="portrait">книжная</option></select></label>
+          <label class="opt">Масштаб <select id="sheetScale"></select></label>
+          <span id="sheetInfo" class="hint"></span>
+          <span class="spacer"></span>
+          <button class="btn" id="sheetSvgBtn">SVG</button>
+          <button class="btn" id="sheetPngBtn" title="300 dpi">PNG</button>
+          <button class="btn" id="sheetDxfBtn" title="Геометрия 1:1 в мм, рамка и размеры — в слое DIMENSIONS">DXF</button>
+          <button class="btn primary" id="sheetPrintBtn" title="Печать в масштабе; «Сохранить как PDF» — файл PDF">Печать / PDF</button>
+        </div>
+        <div id="sheetView"></div>
       </div>
       <div id="codePane" hidden>
         <textarea id="codeArea"></textarea>
@@ -115,6 +130,8 @@
 <script defer src="../js/core/holes.js"></script>
 <script defer src="../js/core/elements.js"></script>
 <script defer src="../js/core/element-file.js"></script>
+<script defer src="../js/export/dxf.js"></script>
+<script defer src="../js/core/element-sheet.js"></script>
 <!-- Element data files: every js/elements/*.js, one defineElement() each.
      Kept in sync with the folder by tools/register-elements.js and by the
      geometry editor; order = order of UI sections and drawing. -->
@@ -143,6 +160,7 @@
 <script defer src="js/library.js"></script>
 <script defer src="js/svg-import.js"></script>
 <script defer src="js/panels.js"></script>
+<script defer src="js/sheet-view.js"></script>
 <script defer src="js/main.js"></script>
 </body>
 </html>

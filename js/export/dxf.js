@@ -58,17 +58,17 @@ const ExportDXF = (() => {
     }
 
     const TEXT_HEIGHT_MM = 21;
-    for (const { x, y, text, angle = 0 } of (texts || [])){
+    for (const { x, y, text, angle = 0, height = TEXT_HEIGHT_MM, align = 'center' } of (texts || [])){
       const cx = Geo.cleanRound(x), cy = Geo.cleanRound(y);
       add(0,'TEXT');
       add(8, Layers.get('DIMENSIONS').name);
       add(10, cx.toFixed(4));
       add(20, cy.toFixed(4));
       add(30, 0);
-      add(40, TEXT_HEIGHT_MM);
+      add(40, height);
       add(1, text);
       add(50, (angle * 180 / Math.PI).toFixed(4)); // DXF rotation is degrees, CCW from X-axis — matches our CAD angle convention directly, no flip needed
-      add(72, 1); // horizontal alignment: center
+      add(72, align === 'left' ? 0 : align === 'right' ? 2 : 1); // horizontal alignment (center by default)
       add(73, 2); // vertical alignment: middle — matches the SVG side's dominant-baseline="central", so (x,y) means the text's true geometric center in both outputs, not its baseline
       add(11, cx.toFixed(4)); // alignment point, required when 72/73 are nonzero
       add(21, cy.toFixed(4));

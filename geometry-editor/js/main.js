@@ -71,6 +71,7 @@
     tab = name;
     document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
     $('codePane').hidden = name !== 'code';
+    SheetView.show(name === 'sheet');
     $('canvas').style.visibility = name === 'canvas' ? '' : 'hidden';
     $('zoomBox').hidden = name !== 'canvas';
     if (name === 'code') {
@@ -209,6 +210,7 @@
     Viewport.init($('canvas'));
     Tools.init();
     Panels.init(status);
+    SheetView.init();
     Library.fromPage();
 
     Doc.on((reason, source) => {
@@ -218,6 +220,7 @@
         Panels.render('open');
         requestAnimationFrame(fit);
         docToCode();
+        SheetView.render();
         const cur = Doc.current();
         if (cur) {
           localStorage.setItem('geomEditor.last', cur.id);
@@ -232,6 +235,7 @@
         Panels.render('edit');
         fillSelects();
         if (source !== 'code') docToCode();
+        SheetView.render();
         return;
       }
       fillSelects();
