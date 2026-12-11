@@ -24,3 +24,6 @@ yarn-error.log*
 .env
 .env.local
 .env.*.local
+
+# Claude Code local notes (ERP API etc) — the repo is public.
+CLAUDE.local.md
