@@ -136,7 +136,7 @@
     50% { opacity: 0.25; }
   }
   .dim-line{ stroke: var(--ink-dim); stroke-width:1; vector-effect:non-scaling-stroke; }
-  .dim-text{ fill: #e05a5a; stroke: none; font-family: var(--mono); font-size: 20px; font-weight: 600; }
+  .dim-text{ fill: #4d82ff; stroke: none; font-family: var(--mono); font-size: 20px; font-weight: 600; }
 
   /* ---------- Controls pane ---------- */
   #controls{

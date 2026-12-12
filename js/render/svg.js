@@ -130,10 +130,10 @@ const RenderSVG = (() => {
   function styleFor(layer){
     const def = Layers.get(layer);
     if (!def || !def.style) return null; // unknown layer -> caller falls back to layer-unknown
-    const { stroke, fillOpacity = 0, strokeWidth = 1.5, dashed = false } = def.style;
+    const { stroke, fillOpacity = 0, strokeWidth = 1.5, strokeOpacity = 1, dashed = false } = def.style;
     const fill = fillOpacity > 0 ? stroke : 'none';
     return `fill:${fill};fill-opacity:${fillOpacity};stroke:${stroke};stroke-width:${strokeWidth}px;` +
-      `vector-effect:non-scaling-stroke;${dashed ? `stroke-dasharray:${strokeWidth*3} ${strokeWidth*2};` : ''}`;
+      `vector-effect:non-scaling-stroke;${strokeOpacity < 1 ? `stroke-opacity:${strokeOpacity};` : ''}${dashed ? `stroke-dasharray:${strokeWidth*3} ${strokeWidth*2};` : ''}`;
   }
 
   // Wood-texture mode redraws several kinds of entries itself rather than
@@ -142,12 +142,12 @@ const RenderSVG = (() => {
   // top of the grain. Which of the treatments below an entry gets is
   // decided entirely by its layer's own `machining` metadata (already the
   // single source of truth for side/depth/millType — see layers.js) or,
-  // for PHYSICAL, by the layer name itself — nothing here is otherwise
-  // keyed off a layer's name:
+  // for PHYSICAL/PHYSICAL_BELOW, by the layer name itself — nothing here
+  // is otherwise keyed off a layer's name:
   //   - OUTLINE: no bright stroke at all (the eased-edge shading below
   //     already reads as the panel's edge).
-  //   - PHYSICAL (a physical part's own reference outline — pult, tray,
-  //     USB charger, underframe...): a thin dashed reference line, same
+  //   - PHYSICAL, PHYSICAL_BELOW (a physical part's own reference outline —
+  //     pult, tray, USB charger, underframe...): a thin dashed reference line, same
   //     treatment as an underside pocket below, no fill.
   //   - milled from the TOP with millType 'pocket' and depth <= 1mm
   //     (ENGRAVING): a light translucent darkening, no contour stroke —
@@ -169,6 +169,8 @@ const RenderSVG = (() => {
     return !!(m && m.side === 'top' && m.millType === 'pocket' && m.depth <= 1);
   }
   function isBottomMilled(layer){
+    // an underside pocket too, only its machining isn't decided yet (layers.js)
+    if (layer === 'USB_HUB_POCKET') return true;
     const m = machiningOf(layer);
     return !!(m && m.side === 'bottom');
   }
@@ -380,7 +382,10 @@ const RenderSVG = (() => {
   function build(entries, W, H, texts = [], woodTint = 'natural', viewMode = 'render'){
     const woodMode = viewMode === 'render' && entries.some(e => e.layer === 'OUTLINE');
     const woodLayer = woodMode ? woodTextureLayer(entries, W, H, woodTint) : '';
-    const parts = entries.map(({ contour, layer, closed = true }) => {
+    // The render has its own per-layer treatments and never paints OUTLINE
+    // here, so only the schematic view is stacked by level.
+    const ordered = woodMode ? entries : Layers.inDrawOrder(entries);
+    const parts = ordered.map(({ contour, layer, closed = true }) => {
       const d = Geo.contourToSvgPath(contour, true, H, closed);
       const def = Layers.get(layer);
       // A contour naming a layer that isn't in the registry gets flagged
@@ -418,7 +423,7 @@ const RenderSVG = (() => {
         return `<path d="${d}" fill="none" stroke="#8a6a3a" stroke-opacity="0.55" stroke-width="0.6"
           stroke-dasharray="3 2" style="vector-effect:non-scaling-stroke"></path>`;
       }
-      if (woodMode && closed && layer === 'PHYSICAL') {
+      if (woodMode && closed && (layer === 'PHYSICAL' || layer === 'PHYSICAL_BELOW')) {
         // A physical part's own reference outline (pult, tray, USB
         // charger, underframe...) isn't itself milled into the panel —
         // shown the same way as an underside pocket, a thin dashed
@@ -442,7 +447,7 @@ const RenderSVG = (() => {
       }
       return strokePath;
     });
-    const dimStroke = (Layers.get('DIMENSIONS') || {}).style?.stroke || '#e05a5a';
+    const dimStroke = (Layers.get('DIMENSIONS') || {}).style?.stroke || '#4d82ff';
     const textParts = texts.map(({ x, y, text, angle = 0 }) => {
       const sy = H - y; // flip to SVG's Y-down space, matching contourToSvgPath's own flip
       const deg = -angle * 180 / Math.PI; // SVG rotation is clockwise-positive in Y-down space, opposite of our CAD angle convention

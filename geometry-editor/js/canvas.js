@@ -15,7 +15,7 @@ const Canvas = (() => {
   function styleOf(layer){
     const def = Layers.get(layer);
     const st = (def && def.style) || { stroke: '#ff3b6b' };
-    return { stroke: st.stroke, dashed: !!st.dashed, unknown: !def };
+    return { stroke: st.stroke, strokeOpacity: st.strokeOpacity ?? 1, dashed: !!st.dashed, unknown: !def };
   }
 
   const isHidden = (s) => Shapes.layersOf(s).every(l => hidden.has(l));
@@ -36,7 +36,7 @@ const Canvas = (() => {
         if (hidden.has(p.layer)) continue;
         const st = styleOf(p.layer);
         const d = pathD(p.verts);
-        html += `<path class="shape${st.dashed ? ' dashed' : ''}${st.unknown ? ' unknown' : ''}" data-i="${i}" d="${d}" style="stroke:${st.stroke};fill:${st.stroke}"/>`;
+        html += `<path class="shape${st.dashed ? ' dashed' : ''}${st.unknown ? ' unknown' : ''}" data-i="${i}" d="${d}" style="stroke:${st.stroke};stroke-opacity:${st.strokeOpacity};fill:${st.stroke}"/>`;
         if (sel.has(i)) selHtml += `<path class="shape-sel" d="${d}"/>`;
       }
     });

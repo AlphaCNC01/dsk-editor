@@ -56,10 +56,12 @@ const ExportSVG = (() => {
   // needs its OWN copy of what those values are.
   function styleFor(layer){
     const def = Layers.get(layer) || Layers.get('OUTLINE');
-    const { stroke, fillOpacity = 0 } = def.style || { stroke: '#ff8a3d' };
-    return { stroke, fillOpacity };
+    const { stroke, fillOpacity = 0, strokeOpacity = 1, dashed = false } = def.style || { stroke: '#ff8a3d' };
+    return { stroke, fillOpacity, strokeOpacity, dashed };
   }
   const BASE_STROKE_WIDTH_MM = 1; // stroke width in the drawing's own mm units — deliberately NOT vector-effect:non-scaling-stroke, since that keeps strokes hairline-thin in CSS pixels no matter how large the file is rasterized (e.g. for PNG export); specifying width in mm makes it scale naturally with resolution
+
+  const DASH_MM = '9 6'; // dash and gap of the layers marked `dashed`, in mm like the stroke width
 
   // Dimension label text height, in the drawing's own mm units. The
   // on-screen preview's text (see .dim-text in the stylesheet) is a FIXED
@@ -87,7 +89,7 @@ const ExportSVG = (() => {
     const svgMinY = H - bounds.maxY;
 
     const strokeWidth = BASE_STROKE_WIDTH_MM * strokeWidthMultiplier;
-    const paths = entries.map(({ contour, layer, closed = true }) => {
+    const paths = Layers.inDrawOrder(entries).map(({ contour, layer, closed = true }) => {
       // Round each vertex before it hits the path string, same rationale
       // as the DXF exporter's cleanRound — this is a final-output
       // checkpoint (unlike the live on-screen preview via RenderSVG,
@@ -95,10 +97,10 @@ const ExportSVG = (() => {
       // keystroke and doesn't need the extra decimal-place cleanup).
       const roundedContour = contour.map(v => ({ x: Geo.cleanRound(v.x), y: Geo.cleanRound(v.y), bulge: v.bulge }));
       const d = Geo.contourToSvgPath(roundedContour, true, H, closed);
-      const { stroke, fillOpacity } = styleFor(layer);
+      const { stroke, fillOpacity, strokeOpacity, dashed } = styleFor(layer);
       const fill = closed && fillOpacity > 0 ? stroke : 'none';
       const fillOpacityAttr = closed && fillOpacity > 0 ? ` fill-opacity="${fillOpacity}"` : '';
-      return `<path d="${d}" fill="${fill}"${fillOpacityAttr} stroke="${stroke}" stroke-width="${strokeWidth}"/>`;
+      return `<path d="${d}" fill="${fill}"${fillOpacityAttr} stroke="${stroke}" stroke-width="${strokeWidth}"${strokeOpacity < 1 ? ` stroke-opacity="${strokeOpacity}"` : ''}${dashed ? ` stroke-dasharray="${DASH_MM}"` : ''}/>`;
     });
     const textEls = texts.map(({ x, y, text, angle = 0 }) => {
       const sy = H - y;

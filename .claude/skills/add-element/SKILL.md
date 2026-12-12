@@ -31,7 +31,8 @@ Never guess a dimension, a depth or a position. Before writing anything, have:
   image/PDF. Note the units (mm expected) and whether the source's Y axis
   points down (SVG, images, screen coordinates do) — the data is **Y up**.
 - **What is milled and how**: for every outline, is it a reference outline of
-  the bought part (`PHYSICAL`, not milled), a through cut (`CUTOUT`), or a
+  the bought part (not milled: `PHYSICAL` if it sits right under the
+  tabletop, `PHYSICAL_BELOW` if it hangs or stands lower), a through cut (`CUTOUT`), or a
   pocket — and if a pocket, its depth, from which face, and whether an
   existing layer in `js/core/layers.js` already has exactly that machining.
   If none matches, a new layer is needed and its machining values must come

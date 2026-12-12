@@ -24,6 +24,14 @@ const Layers = (() => {
   //   dashed      — true for a dashed outline (used to visually
   //                 distinguish layers that would otherwise look similar
   //                 in color/fill, like the two cable-channel widths)
+  //   strokeOpacity — 1 when omitted; lower for a line that should stay in
+  //                 the background both on the dark preview and on a white
+  //                 exported page
+  //   level       — which lines cover which where they cross (higher is
+  //                 drawn later, see inDrawOrder): 0 far below, 1 milled
+  //                 from the underside (when omitted), 2 parts under the
+  //                 tabletop or built into it (over their own pockets), 3 the tabletop's outline and through cuts,
+  //                 4 milled from the top, 5 parts on top, 6 dimensions
   //
   // machining describes how a layer's contours should be cut, for anyone
   // reading the DXF on a CNC — not read or used by any geometry/export
@@ -96,10 +104,20 @@ const Layers = (() => {
   //                that exists only for G-code, hidden everywhere else
   // DIMENSIONS has no `machining` — it's pure on-screen/on-paper
   // reference, never actually cut.
+  //
+  // Where things physically are, as the drawing shows it:
+  //   orange solid — cut through (same as the tabletop's own silhouette)
+  //   green, filled — milled into the top face
+  //   amber dashed, filled — milled into the underside
+  //   grey solid   — a part fixed right under the tabletop or built into it
+  //                  (PHYSICAL)
+  //   pale slate, dashed — a part further down, not touching it (PHYSICAL_BELOW)
+  //   dark red, filled — a part lying on top, covering it (OUTLET_BLOCK_TOP)
+  //   blue         — dimensions
   const registry = {
   // tabletop silhouette
   OUTLINE: { name: 'OUTLINE', color: 7,
-    style: { stroke: '#ff8a3d', fillOpacity: 0, strokeWidth: 2 } },
+    style: { stroke: '#ff8a3d', fillOpacity: 0, strokeWidth: 2, level: 3 } },
 
   // CNC-only layers (`cnc: true`): never drawn in the preview and never
   // written to DXF/SVG/PNG — they exist only so the G-code export can cut
@@ -123,12 +141,18 @@ const Layers = (() => {
 
   // tabletop cutouts
   CUTOUT: { name: 'CUTOUT', color: 7,
-    style: { stroke: '#ff8a3d', fillOpacity: 0 },
+    style: { stroke: '#ff8a3d', fillOpacity: 0, level: 3 },
     machining: { side: 'bottom', depth: 0, depthAnchor: 'top', millType: 'inside', entry: 'zigzag' } },
 
-  // physical parts that is not part of a tabletop, for reference
+  // physical parts that are not part of the tabletop, for reference:
+  // fixed right against its underside (or set into it)
   PHYSICAL: { name: 'PHYSICAL', color: 8,
-    style: { stroke: '#808080', fillOpacity: 0 } },
+    style: { stroke: '#808080', fillOpacity: 0, level: 2 } },
+
+  // same, but further down and not touching the tabletop: the underframe's
+  // feet on the floor, the PC in its holder, the tray on its brackets
+  PHYSICAL_BELOW: { name: 'PHYSICAL_BELOW', color: 9,
+    style: { stroke: '#7a93ad', fillOpacity: 0, strokeOpacity: 0.6, dashed: true, level: 0 } },
 
   // outlet block's own visible top face (the physical unit sits on top
   // of the panel here, unlike PHYSICAL above which is a shared reference
@@ -136,8 +160,8 @@ const Layers = (() => {
   // texture preview can fill just this one shape as a solid cover plate
   // (eventually a real product photo) without affecting PHYSICAL's own
   // reference-only rendering everywhere else it's used.
-  OUTLET_BLOCK_TOP: { name: 'OUTLET_BLOCK_TOP', color: 8,
-    style: { stroke: '#808080', fillOpacity: 0 } },
+  OUTLET_BLOCK_TOP: { name: 'OUTLET_BLOCK_TOP', color: 14,
+    style: { stroke: '#b8242f', fillOpacity: 0.15, level: 5 } },
 
   // mounting holes — two fastener sizes (see Holes.KINDS in
   // js/core/holes.js), each with its own through-hole and counterbore
@@ -161,48 +185,48 @@ const Layers = (() => {
     machining: { side: 'bottom', depth: 0.7, depthAnchor: 'bottom', millType: 'pocket', entry: 'spiral' } },
 
   ENGRAVING: { name: 'ENGRAVING', color: 3,
-    style: { stroke: '#4cc97c', fillOpacity: 0 },
+    style: { stroke: '#4cc97c', fillOpacity: 0.15, level: 4 },
     machining: { side: 'top', depth: 0.5, depthAnchor: 'top', millType: 'pocket', entry: 'plunge' } },
 
   PHONESTAND: { name: 'PHONESTAND', color: 3,
-    style: { stroke: '#4cc97c', fillOpacity: 0 },
+    style: { stroke: '#4cc97c', fillOpacity: 0.15, level: 4 },
     machining: { side: 'top', depth: 11, depthAnchor: 'top', millType: 'pocket', entry: 'spiral' } },
 
   WIRELESS_POCKET: { name: 'WIRELESS_POCKET',  color: 4,
-    style: { stroke: '#e0a84a', fillOpacity: 0, dashed: true },
+    style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
     machining: { side: 'bottom', depth: 3, depthAnchor: 'top', millType: 'pocket', entry: 'spiral' } },
 
   USB_CHARGER_POCKET: { name: 'USB_CHARGER_POCKET', color: 4,
-    style: { stroke: '#e0a84a', fillOpacity: 0, dashed: true },
+    style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
     machining: { side: 'bottom', depth: 6, depthAnchor: 'center', millType: 'pocket', entry: 'spiral' } },
 
   // USB-C hub pocket (js/elements/usb-hub.js).
   // TODO: machining (depth etc.) not decided yet. Without `machining`
   // the layer is drawn and exported to DXF/SVG/PNG but not milled.
   USB_HUB_POCKET: { name: 'USB_HUB_POCKET', color: 4,
-    style: { stroke: '#e0a84a', fillOpacity: 0, dashed: true } },
+    style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true } },
 
   EMBEDED_USB_POCKET:  { name: 'EMBEDED_USB_POCKET',  color: 4,
-    style: { stroke: '#e0a84a', fillOpacity: 0, dashed: true },
+    style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
     machining: { side: 'bottom', depth: 12, depthAnchor: 'center', millType: 'pocket', entry: 'spiral' } },
 
    // 4x4mm cable channel groove
   CABLE_CHANNEL_4:  { name: 'CABLE_CHANNEL_4',  color: 4,
-    style: { stroke: '#e0a84a', fillOpacity: 0, strokeWidth: 1, dashed: true },
+    style: { stroke: '#e0a84a', fillOpacity: 0.15, strokeWidth: 1, dashed: true },
     machining: { side: 'bottom', depth: 4, depthAnchor: 'bottom', millType: 'pocket', entry: 'zigzag' } },
 
   // 5.5x5.5mm cable channel groove
   CABLE_CHANNEL_5_5:  { name: 'CABLE_CHANNEL_5_5',  color: 4,
-    style: { stroke: '#e0a84a', fillOpacity: 0, strokeWidth: 1.5, dashed: true },
+    style: { stroke: '#e0a84a', fillOpacity: 0.15, strokeWidth: 1.5, dashed: true },
     machining: { side: 'bottom', depth: 5.5, depthAnchor: 'bottom', millType: 'pocket', entry: 'zigzag' } },
 
   CABLE_POCKET: { name: 'CABLE_POCKET', color: 4,
-    style: { stroke: '#e0a84a', fillOpacity: 0, strokeWidth: 1.5, dashed: true },
+    style: { stroke: '#e0a84a', fillOpacity: 0.15, strokeWidth: 1.5, dashed: true },
     machining: { side: 'bottom', depth: 15, depthAnchor: 'bottom', millType: 'pocket', entry: 'spiral' } },
 
   // dimension lines — pure reference, never milled, so no `machining` at all
   DIMENSIONS: { name: 'DIMENSIONS', color: 1,
-    style: { stroke: '#e05a5a', fillOpacity: 1, strokeWidth: 1 } },
+    style: { stroke: '#4d82ff', fillOpacity: 1, strokeWidth: 1, level: 6 } },
   };
   const all = () => Object.values(registry);
   // Returns undefined for an id not in the registry — deliberately NOT
@@ -215,5 +239,17 @@ const Layers = (() => {
   // must handle the undefined case — see RenderSVG's unknown-layer
   // handling for where that surfaces to the person.
   const get = (id) => registry[id];
-  return { registry, all, get };
+  // Drawing entries from the lowest to the topmost (style.level), for the
+  // preview and the SVG/PNG export. Entries of one level keep their order;
+  // an unknown layer goes last so that the mistake stays visible.
+  const levelOf = (id) => {
+    const def = registry[id];
+    if (!def || !def.style) return Infinity;
+    return def.style.level ?? 1;
+  };
+  const inDrawOrder = (entries) => [...entries].sort((a, b) => {
+    const la = levelOf(a.layer), lb = levelOf(b.layer);
+    return la === lb ? 0 : la - lb;
+  });
+  return { registry, all, get, inDrawOrder };
 })();

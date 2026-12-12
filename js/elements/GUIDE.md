@@ -91,13 +91,15 @@ geometry with every parameter changed.
 
 `layer` picks the colour in preview/exports and how the contour is machined
 (`js/core/layers.js`, see the comment at the top of the registry). Common ones:
-`PHYSICAL` (reference outline of the bought part, not machined), `CUTOUT`
+`PHYSICAL` (reference outline of a bought part fixed right under the tabletop,
+not machined), `PHYSICAL_BELOW` (same, for what is further down and doesn't
+touch it: feet, a PC, a tray's body; drawn pale and dashed), `CUTOUT`
 (through cut, cutter inside), pocket layers such as `USB_CHARGER_POCKET`,
 `CABLE_POCKET`. If a new element needs its own depth, add a layer there:
 
 ```js
 MY_POCKET: { name: 'MY_POCKET', color: 4,           // DXF colour index
-  style: { stroke: '#e0a84a', fillOpacity: 0, dashed: true },
+  style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
   machining: { side: 'bottom', depth: 6, depthAnchor: 'top', millType: 'pocket', entry: 'spiral' } },
 ```
 

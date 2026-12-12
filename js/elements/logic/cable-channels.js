@@ -88,7 +88,7 @@ Elements.register((() => {
   // its own distance from the edge), reference outlines of bought parts,
   // CNC-only duplicates, top-side work (engraving, the phone slot) and the
   // channels themselves.
-  const NOT_OBSTACLE = new Set(['OUTLINE', 'PHYSICAL', 'OUTLET_BLOCK_TOP', 'DIMENSIONS', 'CABLE_CHANNEL_4', 'CABLE_CHANNEL_5_5']);
+  const NOT_OBSTACLE = new Set(['OUTLINE', 'PHYSICAL', 'PHYSICAL_BELOW', 'OUTLET_BLOCK_TOP', 'DIMENSIONS', 'CABLE_CHANNEL_4', 'CABLE_CHANNEL_5_5']);
   function isObstacleLayer(layer){
     const def = Layers.get(layer);
     if (!def || def.cnc || NOT_OBSTACLE.has(layer)) return false;

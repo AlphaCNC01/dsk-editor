@@ -7,7 +7,8 @@ defineElement({
   defaultVariant: '60',
   notes: `Подстолье: геометрия одной (левой) опоры для каждого типоразмера. Правая опора строится зеркально (js/elements/logic/underframe.js).
 (0,0) — середина внешнего (левого) края опоры. Отступ underframeInsetH считается от края столешницы до этой точки, underframeInsetV — сдвиг от середины столешницы по вертикали.
-Исходные данные — SVG из ArtCAM; окружности из кубических Безье переведены в точные дуги.`,
+Исходные данные — SVG из ArtCAM; окружности из кубических Безье переведены в точные дуги.
+Ноги на полу (X2DM-PRO, DM70, RH60) — в слое PHYSICAL_BELOW (пунктир), остальное прилегает к столешнице — PHYSICAL.`,
   variants: {
     '60': {
       sku: 'ST60',
@@ -79,7 +80,7 @@ defineElement({
           { x: 0, y: 287.5, bulge: 0 },
           { x: 16, y: 287.5, bulge: -0.414214 },
         ] },
-        { type: 'path', layer: 'PHYSICAL', verts: [
+        { type: 'path', layer: 'PHYSICAL_BELOW', verts: [
           { x: 0, y: 345, bulge: 0 },
           { x: 0, y: 325, bulge: 0 },
           { x: 70, y: 325, bulge: 0 },
@@ -87,8 +88,8 @@ defineElement({
           { x: 65, y: 350, bulge: 0 },
           { x: 5, y: 350, bulge: 0.414214 },
         ] },
-        { type: 'rect', x: 35, y: 0, w: 70, h: 650, layer: 'PHYSICAL' },
-        { type: 'path', layer: 'PHYSICAL', verts: [
+        { type: 'rect', x: 35, y: 0, w: 70, h: 650, layer: 'PHYSICAL_BELOW' },
+        { type: 'path', layer: 'PHYSICAL_BELOW', verts: [
           { x: 0, y: -345, bulge: 0 },
           { x: 0, y: -325, bulge: 0 },
           { x: 70, y: -325, bulge: 0 },
@@ -148,7 +149,7 @@ defineElement({
       height: 700,
       shapes: [
         { type: 'rect', x: 15, y: 0, w: 30, h: 575, layer: 'PHYSICAL' },
-        { type: 'rect', x: 67.5, y: 0, w: 75, h: 700, r: 5, layer: 'PHYSICAL' },
+        { type: 'rect', x: 67.5, y: 0, w: 75, h: 700, r: 5, layer: 'PHYSICAL_BELOW' },
         { type: 'rect', x: 252.5, y: 62.5, w: 445, h: 25, layer: 'PHYSICAL' },
         { type: 'rect', x: 252.5, y: -62.5, w: 445, h: 25, layer: 'PHYSICAL' },
         { type: 'rect', x: 110, y: 0, w: 160, h: 98, layer: 'PHYSICAL' },
@@ -167,7 +168,7 @@ defineElement({
       height: 580,
       shapes: [
         { type: 'rect', x: 10, y: 0, w: 20, h: 500, layer: 'PHYSICAL' },
-        { type: 'slot', x: 65, y: 0, w: 580, d: 60, angle: 90, layer: 'PHYSICAL' },
+        { type: 'slot', x: 65, y: 0, w: 580, d: 60, angle: 90, layer: 'PHYSICAL_BELOW' },
         { type: 'rect', x: 290, y: 65, w: 540, h: 20, layer: 'PHYSICAL' },
         { type: 'rect', x: 290, y: -65, w: 540, h: 20, layer: 'PHYSICAL' },
         { type: 'rect', x: 115, y: 0, w: 190, h: 108, layer: 'PHYSICAL' },
