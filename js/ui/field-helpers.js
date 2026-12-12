@@ -67,10 +67,10 @@
       </div>`;
   }
 
-  // Cable-channel TARGET picker, reused by the three element managers
+  // Cable-channel TARGET picker, reused by the four element managers
   // that support a channel from a hardcoded node on that element (see
-  // the cableChannels element): wireless charger, USB charger, and
-  // embeddedUsb pult. Every source offers the SAME target vocabulary
+  // the cableChannels element): wireless charger, USB charger, USB-C hub
+  // and embeddedUsb pult. Every source offers the SAME target vocabulary
   // ('none' / the T-slot / any small pocket by number / any big pocket
   // by number) — this markup only creates the <select> itself, with just
   // the always-available 'none' option; the actual T-slot/pocket options

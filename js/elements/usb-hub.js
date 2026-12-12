@@ -14,8 +14,8 @@ defineElement({
       label: 'USB-C хаб',
       supplierSku: '',
       supplierMark: '',
-      notes: `cableNode — центр узкого (5 мм) конца разъёма, выход вправо (+X).
-TODO: канал отсюда ещё не прокладывается — не решены ширина и слой (в чертеже 5 мм; есть CABLE_CHANNEL_4 и CABLE_CHANNEL_5_5). Также не задана обработка слоя USB_HUB_POCKET.`,
+      notes: `cableNode — центр узкого (5 мм) конца разъёма, выход вправо (+X). Канал отсюда — 5.5 мм (CABLE_CHANNEL_5_5): 4 мм уже самого выхода.
+TODO: не задана обработка слоя USB_HUB_POCKET.`,
       cableNode: { x: 72.8977, y: 16.75, dir: { x: 1, y: 0 } },
       shapes: [
         { type: 'path', layer: 'PHYSICAL', verts: [

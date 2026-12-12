@@ -1,7 +1,7 @@
 // ============================================================================
 // Element: Cable channels (кабель-каналы). Optional, per-instance grooves
 // milled from a hardcoded node on one embeddable element (wirelessCharger,
-// usbCharger, pult) to a target the user explicitly PICKS via that
+// usbCharger, usbHub, pult) to a target the user explicitly PICKS via that
 // source's own `cableTarget` field — one of:
 //   - 'none'                 no channel (default)
 //   - 'tslot:<n>'            the n-th (0-based, counting only among
@@ -13,8 +13,9 @@
 //   - 'bigPocket:<n>'        the n-th big cablePocket instance
 // Any source can aim at any target. The channel's WIDTH is fixed per
 // SOURCE element, not per target: the wireless charger and the end-mounted
-// USB charger cut a 4x4mm channel (CABLE_CHANNEL_4), the pult a 5.5x5.5mm
-// one (CABLE_CHANNEL_5_5) — see buildContours below. If the chosen target
+// USB charger cut a 4x4mm channel (CABLE_CHANNEL_4), the USB-C hub (whose
+// connector recess ends 5mm wide) and the pult a 5.5x5.5mm one
+// (CABLE_CHANNEL_5_5) — see buildContours below. If the chosen target
 // no longer exists (index out of range: pocket deleted, or its type
 // changed), that channel is skipped rather than sent somewhere else.
 //
@@ -98,6 +99,7 @@ Elements.register((() => {
     const requests = [];
     collectRequests(p.chargers, Elements.def('wirelessCharger').variants, 4, 'CABLE_CHANNEL_4', p, requests);
     collectRequests(p.usbChargers, Elements.def('usbCharger').variants, 4, 'CABLE_CHANNEL_4', p, requests);
+    collectRequests(p.usbHubs, Elements.def('usbHub').variants, 5.5, 'CABLE_CHANNEL_5_5', p, requests);
     collectRequests(p.pults, Elements.def('pult').variants, 5.5, 'CABLE_CHANNEL_5_5', p, requests);
     if (!requests.length) return [];
     const obstacles = [], outlines = [];
