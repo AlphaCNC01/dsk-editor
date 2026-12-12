@@ -1,11 +1,13 @@
 // ============================================================================
-// Routing: channel-path geometry for milled cable grooves. Pure geometry,
-// no knowledge of project params or element registration — given a source
-// and a target node ({x, y, dir}, world space, `dir` one of the 4 axis
-// directions), builds the groove contour connecting them:
+// Routing: channel-path geometry for one milled cable groove on its own.
+// Pure geometry, no knowledge of project params or element registration —
+// given a source and a target node ({x, y, dir}, world space, `dir` one of
+// the 4 axis directions), builds the groove contour connecting them:
 //   source -> fixed stub -> diagonal/jog middle run -> fixed stub -> target
-// See the "Cable channels" element (js/elements/logic/cable-channels.js) for how
-// sources/targets are picked. Only depends on Geo.
+// Channels are normally laid out by ChannelRouter (js/core/channel-router.js),
+// which sees the other elements and channels; this construction sees
+// neither and is only its fallback when the grid has no route (e.g. a source
+// outside the tabletop). Only depends on Geo.
 // ============================================================================
 const Routing = (() => {
   const STUB_LEN = 50;
@@ -568,5 +570,5 @@ const Routing = (() => {
     return Geo.groovePolyline([source, target], width, MAX_CORNER_RADIUS);
   }
 
-  return { channelContour };
+  return { channelContour, contourSelfIntersects };
 })();

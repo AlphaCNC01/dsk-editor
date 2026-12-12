@@ -104,7 +104,7 @@
     // T-slots are indexed among topNotches entries of type 'tslot' only,
     // 0-based in list order — same "count only within this type" rule as
     // the pocket counts just above (see cable-channels.js's
-    // resolveCableTarget for the matching lookup).
+    // resolveCableTargets for the matching lookup).
     const tSlotCount = (p.topNotches || []).filter(n => n.type === 'tslot' && n.width > 0).length;
     let optionsHtml = '<option value="none">Нет</option>';
     for (let i = 0; i < tSlotCount; i++) optionsHtml += `<option value="tslot:${i}">Т-вырез №${i + 1}</option>`;

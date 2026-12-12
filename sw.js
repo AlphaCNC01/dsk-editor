@@ -39,6 +39,7 @@ const PRECACHE = [
   "js/core/geo.js",
   "js/core/layers.js",
   "js/core/routing.js",
+  "js/core/channel-router.js",
   "js/elements/logic/cable-channels.js",
   "js/elements/logic/tabletop.js",
   "js/elements/logic/underframe.js",

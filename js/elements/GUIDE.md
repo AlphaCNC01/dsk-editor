@@ -185,13 +185,19 @@ An element can be a channel **source** or **target** through its variant's
 `cableNode` (`{x, y, dir: {x, y}}`, local space: where the channel starts and
 in which direction it leaves).
 
-- Target: `resolveCableTarget` in `js/elements/logic/cable-channels.js`
-  understands `'tslot:<n>'` and `'smallPocket:<n>'` / `'bigPocket:<n>'`; a new
-  target kind needs one more branch there.
+- Target: `resolveCableTargets` in `js/elements/logic/cable-channels.js`
+  understands `'tslot:<n>'` and `'smallPocket:<n>'` / `'bigPocket:<n>'` and
+  returns every node the channel may end at (a T-slot's two entries, a
+  pocket's four sides); a new target kind needs one more branch there.
 - Source: a hand-written manager with `cableTargetLabel` (see `chargerMgr`,
-  `pultMgr` in `js/ui/element-managers.js`) and one `routeToChosenTarget(...)`
+  `pultMgr` in `js/ui/element-managers.js`) and one `collectRequests(...)`
   line in `buildContours` of `cable-channels.js` (channel width and layer).
 - If the chosen target no longer exists, the channel is skipped (no fallback).
+- All channels are laid out together by `ChannelRouter`
+  (`js/core/channel-router.js`): around every feature milled from the
+  underside or cut through (a new element's layers count automatically,
+  unless listed in `NOT_OBSTACLE` in `cable-channels.js` or cut from the top),
+  15 mm from the edge and 8 mm from other features and channels.
 
 ## Top notches
 

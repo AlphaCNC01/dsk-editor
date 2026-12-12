@@ -350,12 +350,15 @@ const Geo = (() => {
     // width here at all, unlike the old offset-rail approach, since the
     // centerline's own fillet doesn't need to leave the channel's rails
     // room to clear each other (that's handled separately, by the
-    // per-side offset below).
+    // per-side offset below). A point may carry its own lower cap,
+    // `maxR` (the channel router uses it where a full-size arc would cut
+    // into something next to the corner).
     function centerlineFilletRadius(i){
       if (i <= 0 || i >= pts.length - 1) return 0;
       const segIn = dist([pts[i-1].x,pts[i-1].y],[pts[i].x,pts[i].y]);
       const segOut = dist([pts[i].x,pts[i].y],[pts[i+1].x,pts[i+1].y]);
-      return Math.min(maxCornerRadius, segIn / 2, segOut / 2);
+      const cap = pts[i].maxR != null ? Math.min(maxCornerRadius, pts[i].maxR) : maxCornerRadius;
+      return Math.min(cap, segIn / 2, segOut / 2);
     }
 
     // Rounds the centerline itself into a list of {x, y, arc} vertices —
