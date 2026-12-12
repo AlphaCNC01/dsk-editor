@@ -117,5 +117,19 @@ const GCodeProfile = (() => {
     return ENGRAVING_LAYERS.has(layerId) ? tool.engraveFeed : tool.feed;
   }
 
-  return { pickTool, resolveDepth, safeZ, feedFor };
+  // How the machine moves — used only for the machining-time estimate
+  // (gcode-preview.js), never for the programs themselves. Acceleration
+  // and the Z limit are NCStudio's own parameters (Params → Manufactory).
+  const MOTION = {
+    rapidFeed: 10000,      // G0 travel, mm/min
+    maxFeedZ: 3000,        // "the maximum feedrate of z axis", mm/min
+    linearAccel: 500,      // "Linear Acceleration", mm/s²
+    connectionAccel: 800,  // "Connection Acceleration", mm/s²: arcs and corners
+    // Time over which a corner's change of velocity is spread, s. NCStudio
+    // doesn't document its corner rule; this is an assumption (the 5 ms
+    // tick from its log), the first thing to tune against real times.
+    cornerTime: 0.005,
+  };
+
+  return { pickTool, resolveDepth, safeZ, feedFor, MOTION };
 })();

@@ -8,9 +8,6 @@
 // ============================================================================
 const GCodePreview = (() => {
 
-  // Rapid (G0) travel speed used for the time estimate, mm/min. A guess:
-  // set it to the machine's real rapid rate for a closer number.
-  const RAPID_FEED = 15000;
   // Colour of the overlay per tool diameter.
   const TOOL_COLORS = { 4: '#d6336c', 8: '#1c7ed6' };
 
@@ -46,25 +43,84 @@ const GCodePreview = (() => {
     return Math.hypot(flat, dz);
   }
 
+  // Unit direction of travel (x, y, z) at the start and end of a move.
+  function moveDirections(a, b, arc, len){
+    if (!arc) {
+      const u = [(b.x - a.x) / len, (b.y - a.y) / len, (b.z - a.z) / len];
+      return [u, u];
+    }
+    const s = Math.sign(arc.sweep);
+    const tangent = q => [-s * (q.y - arc.cy) / arc.r, s * (q.x - arc.cx) / arc.r, 0];
+    return [tangent(a), tangent(b)];
+  }
+
+  // Machining time of one program, minutes: every move accelerates and
+  // brakes at GCodeProfile.MOTION's rates. Speed is limited by the feed, by
+  // the Z axis and, on arcs, by the radius; each corner is passed at a speed
+  // that depends on how sharp it is, and G0 starts and ends at a standstill.
+  // Includes the return to X0 Y0 that the post adds at the end, but not
+  // cutter changes or the spindle starting.
+  function programMinutes(program){
+    const M = GCodeProfile.MOTION;
+    const segs = [];
+    const add = (rapid, a, b, feed, arc) => {
+      const len = moveLength(a, b, arc);
+      if (len < 1e-6) return;
+      const [from, to] = moveDirections(a, b, arc, len);
+      let v = (rapid ? M.rapidFeed : feed) / 60;
+      const uz = Math.abs(b.z - a.z) / len;
+      if (uz > 0) v = Math.min(v, M.maxFeedZ / 60 / uz);
+      if (arc) v = Math.min(v, Math.sqrt(M.connectionAccel * arc.r));
+      segs.push({ rapid, len, v, from, to });
+    };
+    let last = { x: 0, y: 0, z: program.safeZ };
+    walk(program, (m, a, b, feed, arc) => { add(m.t === 'rapid', a, b, feed, arc); last = b; });
+    const up = { x: last.x, y: last.y, z: program.safeZ };
+    add(true, last, up);
+    add(true, up, { x: 0, y: 0, z: program.safeZ });
+
+    // joint[i] — squared speed at the start of segment i (0 at both ends).
+    const n = segs.length;
+    const joint = new Array(n + 1).fill(0);
+    for (let i = 1; i < n; i++){
+      const p = segs[i - 1], q = segs[i];
+      if (p.rapid || q.rapid) continue;
+      const turn = Math.hypot(q.from[0] - p.to[0], q.from[1] - p.to[1], q.from[2] - p.to[2]);
+      const corner = turn > 1e-9 ? M.connectionAccel * M.cornerTime / turn : Infinity;
+      joint[i] = Math.min(p.v, q.v, corner) ** 2;
+    }
+    // Look-ahead: no joint may be faster than the next stop / the previous
+    // start allows.
+    const A = M.linearAccel;
+    for (let i = n - 1; i >= 0; i--) joint[i] = Math.min(joint[i], joint[i + 1] + 2 * A * segs[i].len);
+    for (let i = 0; i < n; i++) joint[i + 1] = Math.min(joint[i + 1], joint[i] + 2 * A * segs[i].len);
+
+    let seconds = 0;
+    segs.forEach((s, i) => {
+      const peak = Math.min(s.v, Math.sqrt((joint[i] + joint[i + 1]) / 2 + A * s.len));
+      const ramps = (2 * peak * peak - joint[i] - joint[i + 1]) / (2 * A);
+      seconds += (2 * peak - Math.sqrt(joint[i]) - Math.sqrt(joint[i + 1])) / A + Math.max(0, s.len - ramps) / peak;
+    });
+    return seconds / 60;
+  }
+
   // Time, lengths and warnings for the programs of one panel.
   function analyze(programs, p, warnings){
     const ext = GCodeMachine.machineExtent(p.W, p.H);
     const out = { programs: [], totalMinutes: 0, warnings: [...(warnings || [])] };
     for (const program of programs){
-      let cutMM = 0, rapidMM = 0, minutes = 0, belowTable = false, outside = false;
+      let cutMM = 0, rapidMM = 0, belowTable = false, outside = false;
       const margin = program.tool.diameter / 2 + 0.5;
       walk(program, (m, a, b, feed, arc) => {
         const len = moveLength(a, b, arc);
-        if (m.t === 'rapid') {
-          rapidMM += len; minutes += len / RAPID_FEED;
-          return;
-        }
-        cutMM += len; minutes += len / feed;
+        if (m.t === 'rapid') { rapidMM += len; return; }
+        cutMM += len;
         if (b.z < -1e-6) belowTable = true;
         if (!m.air && (b.x < -margin || b.y < -margin || b.x > ext.w + margin || b.y > ext.h + margin)) outside = true;
       });
       if (belowTable) out.warnings.push(`${program.filename}: рез ниже поверхности стола (Z < 0)`);
       if (outside) out.warnings.push(`${program.filename}: траектория выходит за пределы заготовки`);
+      const minutes = programMinutes(program);
       out.programs.push({ filename: program.filename, minutes, cutMM, rapidMM });
       out.totalMinutes += minutes;
     }
@@ -111,5 +167,5 @@ const GCodePreview = (() => {
     return `<g id="gcodeOverlay" pointer-events="none">${parts.join('')}</g>`;
   }
 
-  return { analyze, overlaySvg };
+  return { analyze, overlaySvg, programMinutes };
 })();

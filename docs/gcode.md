@@ -14,7 +14,7 @@ How the export of CNC programs (`.tap`) for the shop's router works. The program
 
 | File | Global | Contents |
 |---|---|---|
-| `js/export/gcode-profile.js` | `GCodeProfile` | cutter catalog (spindle speed, feed, depth per pass, stepover), cutter choice by depth, `resolveDepth`, feed by operation type |
+| `js/export/gcode-profile.js` | `GCodeProfile` | cutter catalog (spindle speed, feed, depth per pass, stepover), cutter choice by depth, `resolveDepth`, feed by operation type, machine motion limits for the time estimate |
 | `js/export/gcode-geometry.js` | `GCodeGeometry` | shared plain-geometry helpers (bulge centre, area/winding, Douglas–Peucker) |
 | `js/export/gcode-machine.js` | `GCodeMachine` | conversion to machine coordinates (bottom-side mirror, orientation), contour → machine-space shape |
 | `js/export/gcode-offset.js` | `GCodeOffset` | tool-radius compensation (cavalier, Clipper fallback), climb direction, pocket rings, circles |
@@ -58,4 +58,4 @@ Blind cuts first, then through-cuts by ascending `machining.order` (through-cuts
 
 ## Preview and checks
 
-The "Показать траектории G-code" toggle in the project panel: toolpaths coloured by cutter (⌀4 pink, ⌀8 blue), time estimate (`RAPID_FEED` in `gcode-preview.js` is a rough guess), warnings: cut below the table, toolpath outside the stock, cutter doesn't fit the contour.
+The "Показать траектории G-code" toggle in the project panel: toolpaths coloured by cutter (⌀4 pink, ⌀8 blue), time estimate per program (acceleration, corners, arcs, the Z limit; the machine's numbers are `MOTION` in `gcode-profile.js`; cutter changes not included; `cornerTime` is an assumption, not yet checked against NCStudio), warnings: cut below the table, toolpath outside the stock, cutter doesn't fit the contour.
