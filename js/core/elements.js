@@ -234,7 +234,8 @@ function registerSimpleEmbeddable({ id, paramsKey, variants, defaultVariant, par
 //
 //   {
 //     id, paramsKey?, defaultVariant, notes?,
-//     ui?: { label, addLabel, defaults: { anchor, insetX, insetY }, dimensionsDefault? },
+//     ui?: { label, addLabel, defaults: { anchor, insetX, insetY }, dimensionsDefault?,
+//            choices? },  per-instance data selects (see createEmbeddableManager)
 //     params?: [{ key, label, default, min?, drives }],  per-instance numbers
 //                (see Shapes.applyParams), shown as fields in the app
 //     variants: { key: { sku, label, supplierSku, supplierMark, notes?,

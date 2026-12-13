@@ -135,6 +135,8 @@
   // after the link was generated.
   async function buildShareUrl(){
     const data = UI.buildProjectData();
+    // The manager's comment may name the client: it stays out of links.
+    delete data.values.orderComment;
     const payload = await encodeState(data);
     const url = new URL(location.href);
     url.hash = HASH_PREFIX.slice(1) + payload;

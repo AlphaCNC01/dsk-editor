@@ -7,7 +7,7 @@ defineElement({
   paramsKey: 'outletBlocks',
   defaultVariant: 'standard',
   notes: `Блок розеток. Данные из ArtCAM SVG. Внешний контур — видимая верхняя панель (свой слой OUTLET_BLOCK_TOP, чтобы превью могло заливать только её), внутренний — вырез, в который ставится блок.`,
-  ui: { label: 'Блоки розеток', addLabel: 'Добавить блок розеток', defaults: { anchor: 'topLeft', insetX: 300, insetY: 115 } },
+  ui: { label: 'Блоки розеток', addLabel: 'Добавить блок розеток', defaults: { anchor: 'topLeft', insetX: 300, insetY: 115 }, choices: [{ key: 'color', label: 'Цвет', options: [{ value: 'black', text: 'Черный' }, { value: 'white', text: 'Белый' }] }] },
   variants: {
     standard: {
       sku: 'Block',

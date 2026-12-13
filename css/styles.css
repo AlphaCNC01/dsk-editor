@@ -342,6 +342,18 @@
     background-repeat:no-repeat;
     background-position:right 10px center;
   }
+  .field textarea{
+    width:100%;
+    background:var(--bg);
+    border:1px solid var(--line);
+    border-radius:5px;
+    color:var(--ink);
+    font-family:var(--mono);
+    font-size:12px;
+    padding:8px 9px;
+    resize:vertical;
+  }
+  .field textarea:focus{ outline:none; border-color:var(--accent); }
   .field select:focus{
     outline:none; border-color:var(--accent);
   }

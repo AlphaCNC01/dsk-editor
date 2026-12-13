@@ -222,6 +222,10 @@
     // Instance parameters (the element's `params`, see Shapes.applyParams):
     // one number field each; empty = the parameter's default.
     const params = cfg.params || (element && element.params) || [];
+    // Instance data that doesn't change the geometry (the outlet block's
+    // colour): one select each, [{ key, label, options: [{ value, text }] }].
+    // Starts on '' ("not set").
+    const choices = cfg.choices || [];
     let typeSelector = cfg.typeSelector || null;
     if (!typeSelector && element && element.VARIANTS && Object.keys(element.VARIANTS).length > 1) {
       typeSelector = {
@@ -241,7 +245,7 @@
     // Defaults are kept as-is (raw) here since a value may be a function
     // (evaluated lazily per-instance, per-render — see evalVal) rather
     // than a plain literal.
-    const rawDefaults = { rotation: 0, mirror: 'none', ...cfg.defaults };
+    const rawDefaults = { rotation: 0, mirror: 'none', ...Object.fromEntries(choices.map(c => [c.key, ''])), ...cfg.defaults };
     // New instances start on the element's own defaultVariant, so the
     // select shows what the geometry actually draws.
     if (typeSelector && rawDefaults.type === undefined && element && element.defaultVariant) {
@@ -324,6 +328,14 @@
               </select>
             </div>`;
         }
+        html += choices.map(c => `
+            <div class="field">
+              <label>${c.label}</label>
+              <select data-field="${c.key}" data-idx="${idx}">
+                <option value="">не указан</option>
+                ${c.options.map(o => `<option value="${o.value}">${o.text}</option>`).join('')}
+              </select>
+            </div>`).join('');
         html += insetFieldsHtml(idx, inst);
         if (params.length) {
           html += '<div class="field-col">' + params.map(prm => `

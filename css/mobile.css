@@ -49,6 +49,7 @@
 @media (max-width: 820px), (pointer: coarse){
   .field input[type=number],
   .field input[type=text],
+  .field textarea,
   .field select{
     font-size:16px;
     min-height:44px;

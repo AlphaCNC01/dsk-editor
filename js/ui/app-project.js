@@ -21,7 +21,11 @@
     'notchOn', 'notchH', 'notchBottom', 'notchTop',
     'underframeType', 'underframeInsetH', 'underframeInsetV',
     'dimensionsOn', 'woodTint',
+    'frameArticle', 'orderExtras', 'orderComment',
   ];
+  // Order data a file may lack (saved before the field existed): reset on
+  // load, so the previous project's values don't end up in this one.
+  const ORDER_FIELD_BLANKS = { woodTint: 'natural', frameArticle: '', orderExtras: '', orderComment: '' };
 
   function buildProjectData(){
     const values = {};
@@ -61,7 +65,10 @@
       throw new Error('Файл не похож на проект столешницы.');
     }
     for (const id of SIMPLE_INPUT_IDS) {
-      if (!(id in data.values)) continue;
+      if (!(id in data.values)) {
+        if (id in ORDER_FIELD_BLANKS) el(id).value = ORDER_FIELD_BLANKS[id];
+        continue;
+      }
       const input = el(id);
       const val = data.values[id];
       if (input.type === 'checkbox') input.checked = !!val;
@@ -101,6 +108,18 @@
     if (UI.resetZoom) UI.resetZoom();
   }
 
+  // An ERP order with several tables: one project holds one table, so ask
+  // which. Returns an index, or null if the user cancelled.
+  function pickTable(order, labels){
+    const list = labels.map((text, i) => `${i + 1} — ${text}`).join('\n');
+    for (;;) {
+      const answer = prompt(`В заказе ${order} несколько столов. Какой загрузить?\n${list}`, '1');
+      if (answer === null) return null;
+      const n = Number(answer.trim());
+      if (Number.isInteger(n) && n >= 1 && n <= labels.length) return n - 1;
+    }
+  }
+
   function loadProject(file){
     const reader = new FileReader();
     reader.onload = () => {
@@ -108,7 +127,9 @@
         // Accepts this app's own project files and the deskos.ru
         // configurator's export (JSON or share link) — see
         // configurator-import.js.
-        const { data, warnings } = ConfiguratorImport.parseText(reader.result);
+        const parsed = ConfiguratorImport.parseText(reader.result, { pickTable });
+        if (!parsed) return; // cancelled
+        const { data, warnings } = parsed;
         applyProjectData(data);
         // A file picked or dropped by hand isn't tied to the projects
         // folder: "Сохранить" will write it to <order>/<order>.json there,

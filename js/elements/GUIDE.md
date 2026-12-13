@@ -112,7 +112,8 @@ A layer without `machining` is drawn and exported but never milled.
    `geometry-editor/index.html` and `sw.js`; the editor does it itself when it
    creates an element).
 3. UI section:
-   - simple defaults (fixed anchor/inset) → a `ui` block in the data file, nothing else;
+   - simple defaults (fixed anchor/inset) → a `ui` block in the data file, nothing else
+     (`ui.choices` adds selects for data that isn't geometry, e.g. the outlet block's colour);
    - defaults computed from other params (follow the underframe, a tray, ...),
      a custom type selector or a cable-channel source → a hand-written
      `UI.createEmbeddableManager` in `js/ui/element-managers.js` plus its line in

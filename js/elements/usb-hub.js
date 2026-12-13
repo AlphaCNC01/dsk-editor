@@ -10,8 +10,8 @@ defineElement({
 Монтаж как у USB-зарядки: (0,0) на нижнем крае выемки = краю столешницы, порты выступают на 1.25 мм. Кривые Безье аппроксимированы дугами (погрешность до 0.0074 мм).`,
   variants: {
     standard: {
-      sku: 'USB-HUB',
-      label: 'USB-C хаб',
+      sku: 'USB-HUB-60-2USB2C',
+      label: 'USB-hub 60 Вт (2 × USB + 2 × Type-C)',
       supplierSku: '',
       supplierMark: '',
       notes: `cableNode — центр узкого (5 мм) конца разъёма, выход вправо (+X). Канал отсюда — 5.5 мм (CABLE_CHANNEL_5_5): 4 мм уже самого выхода.

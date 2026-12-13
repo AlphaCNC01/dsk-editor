@@ -90,8 +90,22 @@
     return order;
   }
 
+  // One table of an order with several ("DSK1109-2") lives in the order's
+  // own folder: DSK1109/DSK1109-2.json. A folder named exactly like the
+  // number wins, if there is one.
+  async function projectDirHandle(order, create){
+    const m = order.match(/^(DSK\d+)-\d+$/i);
+    if (!m) return root.getDirectoryHandle(order, { create });
+    try {
+      return await root.getDirectoryHandle(order);
+    } catch (err) {
+      if (!err || err.name !== 'NotFoundError') throw err;
+      return root.getDirectoryHandle(m[1], { create });
+    }
+  }
+
   async function projectFileHandle(order, create){
-    const dir = await root.getDirectoryHandle(order, { create });
+    const dir = await projectDirHandle(order, create);
     return dir.getFileHandle(order + '.json', { create });
   }
 
@@ -109,10 +123,15 @@
     const out = [];
     for await (const [name, h] of root.entries()) {
       if (h.kind !== 'directory') continue;
+      // <order>.json and, for several tables, <order>-1.json, <order>-2.json;
+      // a folder may have none (old ArtCAM-only orders etc)
       try {
-        const file = await (await h.getFileHandle(name + '.json')).getFile();
-        out.push({ order: name, mtime: file.lastModified });
-      } catch (err) { /* folder without a project file (old ArtCAM-only orders etc) */ }
+        for await (const [fileName, fh] of h.entries()) {
+          if (fh.kind !== 'file' || !fileName.startsWith(name) || !/^(-\d+)?\.json$/i.test(fileName.slice(name.length))) continue;
+          const file = await fh.getFile();
+          out.push({ order: fileName.slice(0, -5), mtime: file.lastModified });
+        }
+      } catch (err) { /* unreadable folder: skip it */ }
     }
     out.sort((a, b) => b.mtime - a.mtime);
     return out;
@@ -143,7 +162,7 @@
     const dirty = isDirty();
     label.textContent = dirty ? 'Сохранить*' : (link && link.order ? 'Сохранено' : 'Сохранить');
     el('saveProjectBtn').title = root
-      ? 'Сохранить в папку проектов: ' + (orderKey(el('orderNumber').value) || '<номер заказа>') + '/…json (Ctrl+S)'
+      ? 'Сохранить в папку проектов: ' + (orderKey(el('orderNumber').value) || '<номер заказа>') + '.json (Ctrl+S)'
       : 'Сохранить проект в JSON (Ctrl+S)';
   }
 

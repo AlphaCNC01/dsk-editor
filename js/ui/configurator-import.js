@@ -37,8 +37,11 @@
 //   cable channels                                   -> SST pult -> big pocket; end USB
 //                                                       -> small pocket by the tray; wireless
 //                                                       -> nearest T-slot (none without one)
-//   opts.light, other ERP extras                     -> warning only (no
-//                                                       element yet)
+//   items.outlets[].color                            -> saved, not drawn
+//   ERP: frame article, manager's comments           -> saved, not drawn
+//   what has no element or no geometry here (light,
+//   PC button, Alice, unknown frames and hubs, ...)  -> "Нет на чертеже" list
+//                                                       (orderExtras) + warning
 //   shape 'corner', fit.*                            -> NOT supported here;
 //     'corner' aborts the import, fit.* is only the configurator's laptop/monitor
 //     preview and has no counterpart in a drawing).
@@ -76,6 +79,19 @@ const ConfiguratorImport = (() => {
     [/\bVL70\b|X2DM-?PRO/i, 'X2DM-PRO'],
     [/\bDMDF\b/i, 'DMDF'],
   ];
+
+  // USB hub types of the configurator -> our variants. The other type the
+  // site offers, '4usb', needs its own pocket and isn't measured yet, so
+  // it must not be drawn as this one.
+  const HUB_VARIANTS = { '2usb2c': 'standard' };
+  const HUB_LABELS = { '4usb': 'USB-hub 60 Вт (4 × USB)' };
+
+  // Order lines besides the table that concern it (the rest are services,
+  // cabinets, shelves, ...).
+  const TABLE_EXTRA_LINE = /ящик|подвес|лоток|клавиатур|подсветк|площадк|Алис|кнопк|розет|зарядк|хаб|hub/i;
+  const OTHER_GOODS = /^\s*(стол|столешница|тумба|стационарный|подъ[её]мный|маникюрный|стеллаж)(?=\s|$)/i;
+  // Stands on the floor by itself, nothing to do with the tabletop.
+  const FREE_STANDING = /подставка для ПК/i;
 
   // The pult pair each underframe ships with (pult variants in
   // js/elements/pult.js).
@@ -115,6 +131,31 @@ const ConfiguratorImport = (() => {
     return UNDERFRAME_BY_MODEL[c.frameModel] || 'none';
   }
 
+  // A manager's comment without what the site and the configurator put into
+  // it (specification, price, links) and without the client's contacts and
+  // bank details: project files get passed around.
+  const COMMENT_NOISE = new RegExp('^\\s*(?:' + [
+    '🛒.*', '📦.*', '💰.*', '💳.*', '🔧.*', '📍.*', '📧.*', '📞.*', '📱.*', '👤.*', '🏢.*', '🧾.*', '📎.*',
+    '•\\s*Стол DESKOS.*', 'Стол DESKOS Конфигуратор.*', 'Стол \\d+ × \\d+ см, толщина.*',
+    '(?:Форма|Толщина|Цвет столешницы|Подстолье|Пульт|Опции|Доп\\. опции|Итого): .*',
+    '.*Адрес(?: доставки)?:.*', 'Ссылка на конфигурацию:.*', 'Клиент сохранил конфигурацию.*',
+  ].join('|') + ')\\s*$', 'u');
+  function cleanComment(text){
+    return String(text || '')
+      .replace(/Реквизиты:[\s\S]*$/, '')
+      .split(/\r?\n/)
+      .filter(line => !COMMENT_NOISE.test(line))
+      .map(line => line
+        .replace(/^\s*💬\s*Комментарий:\s*(?:Заказ:.*?(?:Комментарий:\s*|$))?/u, 'Клиент: ')
+        .replace(/^\s*Комментарий клиента:\s*/, 'Клиент: ')
+        .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '…')
+        .replace(/(?:\+7|\b8)[\s(-]*\d{3}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}\b/g, '…')
+        .trim())
+      .filter(line => !/^Клиент:\s*(?:Нет)?$/.test(line))
+      .filter((line, i, all) => line && all.indexOf(line) === i)
+      .join('\n');
+  }
+
   // erp: { components, manualFeatures, itemNames } from an ERP card, or null.
   // itemNames: the order's other lines — an extra like the SST pult is
   // sometimes sold as its own line instead of a kit component.
@@ -136,6 +177,7 @@ const ConfiguratorImport = (() => {
     }
 
     // ---- underframe ----
+    const extras = []; // ordered, but not on the drawing
     let underframeType = underframeFromModel(c);
     const components = (erp && erp.components) || [];
     const frame = components.find(x => /подстолье/i.test(x.type || ''));
@@ -143,7 +185,7 @@ const ConfiguratorImport = (() => {
       const name = (frame.product && frame.product.name) || frame.type;
       const hit = UNDERFRAME_BY_ARTICLE.find(([re]) => re.test(name));
       underframeType = hit ? hit[1] : 'none';
-      if (!hit) warnings.push(`Подстолья «${name}» нет в редакторе — поставлено «без подстолья».`);
+      if (!hit) extras.push(name);
     }
 
     const ergo = c.shape === 'ergo';
@@ -154,6 +196,8 @@ const ConfiguratorImport = (() => {
       notchOn: ergo,
       underframeType,
       underframeInsetH: num(c.frameInset, 50),
+      frameArticle: (frame && frame.product && frame.product.article) || '',
+      orderComment: '',
     };
     if (Number.isFinite(c.rTop)) values.rTop = c.rTop;
     if (Number.isFinite(c.rBottom)) values.rBottom = c.rBottom;
@@ -205,9 +249,14 @@ const ConfiguratorImport = (() => {
     // The site's "hook" ("подвес" on its drawing) is the HOOK 60 cm power-strip
     // tray: 60 cm body with two end brackets, centered on (fx, fy).
     const trays = (items.hook || []).map(h => place(h, 'лоток', { type: 'HOOK' }));
-    const outletBlocks = (items.outlets || []).map(o => place(o, 'блок розеток'));
+    const outletBlocks = (items.outlets || []).map(o => place(o, 'блок розеток', o.color ? { color: o.color } : {}));
     const phoneStands = (items.phone || []).map(o => place(o, 'паз под телефон'));
-    const usbHubs = (items.hub || []).map(h => placeFront(h, 'USB-C хаб'));
+    const usbHubs = [];
+    for (const h of items.hub || []) {
+      const hubType = h.type || '2usb2c';
+      if (HUB_VARIANTS[hubType]) usbHubs.push(placeFront(h, 'USB-C хаб', { type: HUB_VARIANTS[hubType] }));
+      else extras.push((HUB_LABELS[hubType] || `USB-hub «${hubType}»`) + (has(h.fx) ? `, ${Math.round(h.fx * L)} мм от левого края` : ''));
+    }
     const chargers = opts.wireless ? [place(pos.wireless, 'беспроводная зарядка')] : [];
     const usbChargers = opts.usb ? [placeFront(pos.usb, 'торцевая USB-зарядка')] : [];
 
@@ -220,6 +269,9 @@ const ConfiguratorImport = (() => {
     }
 
     // ---- ERP-only extras: SST pult, drawers, things with no element yet ----
+    // A manager can add a product to the table in ERP itself: it is then in
+    // components / manual_features only, not in the configurator's state.
+    const componentName = (x) => (x.product && x.product.name) || x.type || '';
     const featureNames = [
       ...components.map(x => x.type || ''),
       ...((erp && erp.manualFeatures) || []).map(x => x.label || ''),
@@ -270,13 +322,49 @@ const ConfiguratorImport = (() => {
     for (let i = 0; i < drawers610; i++) pullouts.push({ type: 'drawer610' });
     if (drawers610 > 1) warnings.push(`Выдвижных ящиков ${drawers610} — все поставлены в одно место, расставьте их вручную.`);
 
-    const missing = [];
-    if (opts.light) missing.push('подсветка' + (LIGHT_LABELS[c.lightType] ? ` (${LIGHT_LABELS[c.lightType]})` : ''));
-    if (hasFeature(/кнопк\w*\s+включения/i)) missing.push('кнопка включения ПК');
-    if (hasFeature(/Алис/i)) missing.push('посадочное место для Алисы Мини');
-    const otherDrawer = components.find(x => /ящик/i.test(x.type || '') && !/610/.test(x.type || ''));
-    if (otherDrawer) missing.push(otherDrawer.type);
-    if (missing.length) warnings.push('Нет в редакторе, не перенесено: ' + missing.join(', ') + '.');
+    if (!usbHubs.length && components.some(x => x.product && x.product.article === 'USB-HUB-60-2USB2C')) {
+      usbHubs.push(placeFront(null, 'USB-C хаб', { type: 'standard' }));
+    }
+    if (!pcHolders.length && hasFeature(/^подвес для ПК$/i)) {
+      pcHolders.push({ anchor: 'bottomRight' });
+      defaulted.push('подвес для ПК');
+    }
+
+    // Everything else that was ordered for the table goes to the list.
+    // [what it is, is it on the drawing]
+    const DRAWN = [
+      [/подстолье/i, true], // handled above
+      [/пульт\s*SST/i, true],
+      [/ящик\s*610/i, true],
+      [FREE_STANDING, true],
+      [/беспроводная зарядка/i, chargers.length],
+      [/торцевая зарядка/i, usbChargers.length],
+      [/розет/i, outletBlocks.length],
+      [/(лоток|подвес) для сетевого/i, trays.length],
+      [/^подвес для ПК$/i, pcHolders.length],
+      [/USB-?hub/i, (items.hub || []).length || usbHubs.length],
+    ];
+    const isDrawn = (name) => DRAWN.some(([re, drawn]) => re.test(name) && drawn);
+    const addExtra = (name, article, qty) => extras.push(name + (article ? ` (${article})` : '') + (qty > 1 ? ` × ${qty}` : ''));
+    for (const x of components) {
+      // the type, not the product: they may differ (a "500mm" drawer sold as the 610 one)
+      if (isDrawn(x.type || '')) continue;
+      const product = x.product || {};
+      addExtra(/ящик/i.test(x.type || '') ? x.type : componentName(x), product.article, num(x.qty_per_set, 1));
+    }
+    for (const m of (erp && erp.manualFeatures) || []) {
+      if (!m.label || isDrawn(m.label) || components.some(x => x.type === m.label)) continue;
+      addExtra(m.label, '', num(m.qty, 1));
+    }
+    for (const name of (erp && erp.itemNames) || []) {
+      if (TABLE_EXTRA_LINE.test(name) && !OTHER_GOODS.test(name) && !isDrawn(name)) addExtra(name);
+    }
+    // plain configurator JSON: no components to name the light
+    if (opts.light && !components.some(x => /подсветк/i.test(x.type || ''))) {
+      extras.push('Подсветка' + (LIGHT_LABELS[c.lightType] ? ` (${LIGHT_LABELS[c.lightType]})` : ''));
+    }
+    values.orderExtras = extras.join('\n');
+    if (extras.length) warnings.push('Нет в редакторе, записано в «Нет на чертеже»: ' + extras.join('; ') + '.');
 
     if (defaulted.length) {
       warnings.push('В заказе нет координат — поставлено по умолчанию: ' + [...new Set(defaulted)].join(', ') + '.');
@@ -297,13 +385,26 @@ const ConfiguratorImport = (() => {
   }
 
   // ERP order card -> project: the table kit's config_raw through convert(),
-  // plus the card's components and the order number.
-  function convertErpOrder(order){
+  // plus the card's components, comments and the order number. An order with
+  // several tables gives one project per table, numbered DSK1109-1,
+  // DSK1109-2 (as their files are): pickTable(order number, labels) returns
+  // the index of the one to load, or null to cancel (then this returns null).
+  // Without pickTable it is the first.
+  function convertErpOrder(order, { pickTable } = {}){
     const kits = order.items.filter(it => it && it.kit);
     if (!kits.length) {
       throw new Error(`В заказе ${order.number} нет конфигурации стола (старые заказы заведены в ERP только текстом).`);
     }
-    const kit = kits[0].kit;
+    let index = 0;
+    if (kits.length > 1 && pickTable) {
+      index = pickTable(order.number, kits.map(({ kit: k, quantity }) => {
+        const cfg = k.configuration || {};
+        return [cfg.size && cfg.size.text, cfg.wood && cfg.wood.label, cfg.shape && cfg.shape.label, quantity > 1 && `${quantity} шт.`]
+          .filter(Boolean).join(', ') || k.table_name || 'стол';
+      }));
+      if (index === null) return null;
+    }
+    const { kit, quantity, line_id: lineId } = kits[index];
     if (!isConfigurator(kit.config_raw)) {
       throw new Error(`В заказе ${order.number} конфигурация стола в неизвестном формате.`);
     }
@@ -312,8 +413,20 @@ const ConfiguratorImport = (() => {
       manualFeatures: kit.manual_features || [],
       itemNames: order.items.filter(it => it && !it.kit).map(it => it.name || ''),
     });
-    project.values.orderNumber = order.number;
-    if (kits.length > 1) warnings.unshift(`В заказе ${kits.length} стола — загружен первый.`);
+    const { values } = project;
+    values.orderNumber = order.number + (kits.length > 1 ? `-${index + 1}` : '');
+    if (kits.length > 1) warnings.unshift(`Столов в заказе: ${kits.length}, загружен №${index + 1}. Остальные загрузите отдельно.`);
+    if (quantity > 1) {
+      const note = `Таких столов в заказе: ${quantity}`;
+      values.orderExtras = [note, values.orderExtras].filter(Boolean).join('\n');
+      warnings.unshift(note + '.');
+    }
+    const autoNote = /^Преобразовано из текстовой строки/;
+    values.orderComment = [...new Set([
+      order.comment,
+      autoNote.test(kit.note || '') ? '' : kit.note,
+      ...(order.production || []).filter(po => po.line_id === lineId).map(po => po.comment),
+    ].map(cleanComment).filter(Boolean))].join('\n');
     return { project, warnings };
   }
 
@@ -324,8 +437,9 @@ const ConfiguratorImport = (() => {
     return new TextDecoder().decode(bytes);
   }
 
-  // Returns { data, warnings } where data is ready for UI.applyProjectData.
-  function parseText(text){
+  // Returns { data, warnings } where data is ready for UI.applyProjectData,
+  // or null if pickTable (see convertErpOrder) cancelled.
+  function parseText(text, { pickTable } = {}){
     const trimmed = String(text).replace(/^﻿/, '').trim();
     let obj;
     if (trimmed.startsWith('{')) {
@@ -338,8 +452,8 @@ const ConfiguratorImport = (() => {
     }
     if (obj && obj.fileType === 'tabletop-layout-project') return { data: obj, warnings: [] };
     if (isErpOrder(obj)) {
-      const { project, warnings } = convertErpOrder(obj);
-      return { data: project, warnings };
+      const converted = convertErpOrder(obj, { pickTable });
+      return converted && { data: converted.project, warnings: converted.warnings };
     }
     if (isConfigurator(obj)) {
       const { project, warnings } = convert(obj);

@@ -104,6 +104,19 @@
       <div class="hint">Совет: JSON-файл проекта можно перетащить мышью в окно редактора.</div>
     </fieldset>
 
+    <!-- Order data, not drawn: filled by the ERP import, editable by hand. -->
+    <fieldset id="orderInfo">
+      <legend>Из заказа</legend>
+      <div class="field">
+        <label>Нет на чертеже</label>
+        <textarea id="orderExtras" rows="2" placeholder="Что заказано, но не нарисовано"></textarea>
+      </div>
+      <div class="field">
+        <label>Комментарий</label>
+        <textarea id="orderComment" rows="3"></textarea>
+      </div>
+    </fieldset>
+
     <fieldset id="tabletopSizeSection" data-section="tabletop">
       <legend>Столешница</legend>
       <div class="row2">
@@ -178,6 +191,10 @@
                the variants in js/elements/underframe.js, so a new
                underframe size only needs adding there, not here. -->
         </select>
+      </div>
+      <div class="field" style="margin-top:12px;">
+        <label>Артикул в заказе</label>
+        <input type="text" id="frameArticle" placeholder="например, RH60-BK">
       </div>
       <div id="underframeFields" style="margin-top:12px;">
         <div class="row2">
