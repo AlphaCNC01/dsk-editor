@@ -89,6 +89,7 @@ const ConfiguratorImport = (() => {
   // site's own drawing and against ERP's x_mm/y_mm.
   const FY_FROM_NOTCH_EDGE = true;
 
+  // Options of the form's finish-colour <select> (#woodTint).
   const TINTS = ['natural', 'white', 'honey', 'walnut', 'wenge', 'gray'];
 
   const LIGHT_LABELS = { rgb: 'RGB с пультом', white: 'обычная' };
@@ -163,7 +164,7 @@ const ConfiguratorImport = (() => {
       values.notchH = num(c.ergoD, ERGO_DEFAULTS.depth);
     }
     if (TINTS.includes(c.wood)) values.woodTint = c.wood;
-    else if (c.wood) warnings.push(`Оттенок «${c.wood}» неизвестен — оттенок в превью не изменён.`);
+    else if (c.wood) warnings.push(`Оттенок «${c.wood}» неизвестен — цвет отделки не изменён.`);
 
     const items = c.items || {};
     const opts = c.opts || {}, pos = c.pos || {};

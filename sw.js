@@ -3,12 +3,11 @@
 // offline) and refreshed in the background when the network is available — the fresh
 // version shows up on the next open. So there is no need to bump the version on every
 // release. Change CACHE_VERSION only to force a cache reset (e.g. files were renamed/removed).
-const CACHE_VERSION = 'v11';
+const CACHE_VERSION = 'v12';
 const CACHE = 'dsk-editor-' + CACHE_VERSION;
 
 const PRECACHE = [
   "./",
-  "assets/wood_texture.webp",
   "css/mobile.css",
   "css/styles.css",
   "favicon.svg",

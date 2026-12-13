@@ -156,10 +156,8 @@ const Layers = (() => {
 
   // outlet block's own visible top face (the physical unit sits on top
   // of the panel here, unlike PHYSICAL above which is a shared reference
-  // outline for several unrelated elements) — kept separate so the wood-
-  // texture preview can fill just this one shape as a solid cover plate
-  // (eventually a real product photo) without affecting PHYSICAL's own
-  // reference-only rendering everywhere else it's used.
+  // outline for several unrelated elements) — kept separate so
+  // it has its own colour and is drawn over everything it covers.
   OUTLET_BLOCK_TOP: { name: 'OUTLET_BLOCK_TOP', color: 14,
     style: { stroke: '#b8242f', fillOpacity: 0.15, level: 5 } },
 

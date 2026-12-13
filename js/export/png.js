@@ -17,8 +17,7 @@ const ExportPNG = (() => {
   // than 256 colors, each channel is snapped to this many evenly spaced levels
   // (endpoints 0 and 255 stay exact, so white and pure layer colors are
   // untouched), trying the finest first and coarsening until it fits in 256.
-  // 64 levels = max error ~2/255 per channel, invisible on thin lines. The PNG
-  // is always the schematic view (no wood texture), so this is safe. Set to []
+  // 64 levels = max error ~2/255 per channel, invisible on thin lines. Set to []
   // for strictly lossless output.
   const QUANTIZE_LEVELS_TO_TRY = [64, 48, 32, 24, 16, 12, 8];
   const BORDER_WIDTH_MM = 0;           // border line thickness, in the same mm units as the drawing

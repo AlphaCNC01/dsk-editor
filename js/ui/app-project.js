@@ -20,7 +20,7 @@
     'orderNumber', 'rectW', 'rectH', 'rectThickness', 'rTop', 'rBottom', 'rNotch',
     'notchOn', 'notchH', 'notchBottom', 'notchTop',
     'underframeType', 'underframeInsetH', 'underframeInsetV',
-    'dimensionsOn', 'schematicOn', 'woodTint',
+    'dimensionsOn', 'woodTint',
   ];
 
   function buildProjectData(){

@@ -52,13 +52,6 @@
         </label>
       </div>
       <div class="toggle-row" style="margin-bottom:12px;">
-        <span>Схематический вид</span>
-        <label class="switch">
-          <input type="checkbox" id="schematicOn" checked>
-          <span class="track"></span>
-        </label>
-      </div>
-      <div class="toggle-row" style="margin-bottom:12px;">
         <span>Показать траектории G-code</span>
         <label class="switch">
           <input type="checkbox" id="gcodePreviewOn">
@@ -66,9 +59,16 @@
         </label>
       </div>
       <div id="gcodeInfo" hidden></div>
-      <div class="field" id="woodTintField" style="margin-bottom:12px;">
-        <label>Цвет отделки (только превью)</label>
-        <select id="woodTint"></select>
+      <div class="field" style="margin-bottom:12px;">
+        <label>Цвет отделки</label>
+        <select id="woodTint">
+          <option value="natural">Бесцветный матовый</option>
+          <option value="white">Беленый дуб</option>
+          <option value="honey">Тик</option>
+          <option value="walnut">Орех</option>
+          <option value="wenge">Темный орех</option>
+          <option value="gray">Свой цвет</option>
+        </select>
       </div>
       <div id="exportSplit">
         <button id="exportMainBtn">Экспортировать PNG</button>
