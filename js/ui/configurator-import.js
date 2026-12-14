@@ -80,11 +80,10 @@ const ConfiguratorImport = (() => {
     [/\bDMDF\b/i, 'DMDF'],
   ];
 
-  // USB hub types of the configurator -> our variants. The other type the
-  // site offers, '4usb', needs its own pocket and isn't measured yet, so
-  // it must not be drawn as this one.
-  const HUB_VARIANTS = { '2usb2c': 'standard' };
-  const HUB_LABELS = { '4usb': 'USB-hub 60 Вт (4 × USB)' };
+  // USB hub types of the configurator -> our variants. A type that isn't
+  // here goes to the "Нет на чертеже" list, never drawn as another one.
+  const HUB_VARIANTS = { '2usb2c': 'standard', '4usb': '4usb' };
+  const HUB_ARTICLES = { 'USB-HUB-60-2USB2C': 'standard', 'USB-HUB-60-4USB': '4usb' };
 
   // Order lines besides the table that concern it (the rest are services,
   // cabinets, shelves, ...).
@@ -254,8 +253,8 @@ const ConfiguratorImport = (() => {
     const usbHubs = [];
     for (const h of items.hub || []) {
       const hubType = h.type || '2usb2c';
-      if (HUB_VARIANTS[hubType]) usbHubs.push(placeFront(h, 'USB-C хаб', { type: HUB_VARIANTS[hubType] }));
-      else extras.push((HUB_LABELS[hubType] || `USB-hub «${hubType}»`) + (has(h.fx) ? `, ${Math.round(h.fx * L)} мм от левого края` : ''));
+      if (HUB_VARIANTS[hubType]) usbHubs.push(placeFront(h, 'USB-хаб', { type: HUB_VARIANTS[hubType] }));
+      else extras.push(`USB-hub «${hubType}»` + (has(h.fx) ? `, ${Math.round(h.fx * L)} мм от левого края` : ''));
     }
     const chargers = opts.wireless ? [place(pos.wireless, 'беспроводная зарядка')] : [];
     const usbChargers = opts.usb ? [placeFront(pos.usb, 'торцевая USB-зарядка')] : [];
@@ -322,8 +321,9 @@ const ConfiguratorImport = (() => {
     for (let i = 0; i < drawers610; i++) pullouts.push({ type: 'drawer610' });
     if (drawers610 > 1) warnings.push(`Выдвижных ящиков ${drawers610} — все поставлены в одно место, расставьте их вручную.`);
 
-    if (!usbHubs.length && components.some(x => x.product && x.product.article === 'USB-HUB-60-2USB2C')) {
-      usbHubs.push(placeFront(null, 'USB-C хаб', { type: 'standard' }));
+    if (!usbHubs.length) {
+      const hub = components.find(x => x.product && HUB_ARTICLES[x.product.article]);
+      if (hub) usbHubs.push(placeFront(null, 'USB-хаб', { type: HUB_ARTICLES[hub.product.article] }));
     }
     if (!pcHolders.length && hasFeature(/^подвес для ПК$/i)) {
       pcHolders.push({ anchor: 'bottomRight' });
