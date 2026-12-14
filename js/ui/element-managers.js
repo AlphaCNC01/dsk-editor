@@ -289,6 +289,70 @@
     UI.ELEMENT_MANAGERS.push({ key: def.paramsKey, mgr });
   }
 
+  // Light: an 18 mm profile along the tabletop, right behind the
+  // underframe's beams. Its default length and place follow everything else
+  // on the tabletop, so it is registered after all the other managers
+  // (readParams resolves them in this order).
+  const LIGHT_WIDTH = 18;
+  const LIGHT_MIN_GAP = LIGHT_WIDTH + 6; // a strip narrower than this doesn't take the profile
+  const LIGHT_FROM_BEAM = 50;            // at most, beam edge to the profile's centre
+  const LIGHT_RAIL_GAP = 20;             // profile's end to the leg's top rail
+
+  // About 80 % of the tabletop's width, between the underframe's rails.
+  function lightLength(p){
+    const rail = underframeRailWidth(p.underframeType);
+    const between = rail ? p.W - 2 * ((p.underframeInsetH || 0) + rail + LIGHT_RAIL_GAP) : p.W;
+    return Math.max(100, Math.min(Math.round(p.W * 0.8 / 50) * 50, Math.floor(between / 50) * 50));
+  }
+
+  // Default centre: the middle of the tabletop's width, in the first free
+  // strip behind the underframe's beams (what stands in the way: the tray's
+  // brackets, pockets, cutouts, ...), or halfway down the tabletop without
+  // an underframe.
+  function lightCenter(inst, p){
+    const bounds = { minX: 0, minY: 0, maxX: p.W, maxY: p.H };
+    const x = inst.insetX != null ? Elements.resolveInset(inst.anchor, inst.insetX, 0, bounds).x : p.W / 2;
+    const half = (inst.length != null ? inst.length : lightLength(p)) / 2;
+    const boxesOf = (element) => (element.buildContours(p) || [])
+      .filter(({ layer }) => {
+        const def = Layers.get(layer);
+        return def && !def.cnc && !['OUTLINE', 'PHYSICAL_BELOW', 'DIMENSIONS'].includes(layer);
+      })
+      .map(({ contour }) => Shapes.partsBounds([{ verts: contour }]))
+      // the legs' rails run across the whole depth: the length keeps clear of them
+      .filter(b => b && b.maxX > x - half && b.minX < x + half && b.maxY - b.minY < p.H / 2);
+    const beams = boxesOf(Elements.all().find(e => e.id === 'underframe'));
+    const start = beams.length ? Math.max(...beams.map(b => b.maxY)) : p.H / 2 - LIGHT_FROM_BEAM;
+    const others = Elements.all()
+      .filter(e => e.paramsKey && e.paramsKey !== 'lights')
+      .flatMap(boxesOf).filter(b => b.maxY > start).sort((a, b) => a.minY - b.minY);
+    let from = start, to = p.H;
+    for (const b of others) {
+      if (b.minY - from >= LIGHT_MIN_GAP) { to = b.minY; break; }
+      from = Math.max(from, b.maxY);
+    }
+    // No room between the beams and the back edge: next to the beams, for
+    // the user to see the clash and move something.
+    if (p.H - from < 2 * LIGHT_FROM_BEAM) { from = start; to = start + LIGHT_MIN_GAP; }
+    const fromBack = p.H - Math.min((from + to) / 2, from + LIGHT_FROM_BEAM);
+    return { x, y: p.H - Math.round(fromBack / 5) * 5 };
+  }
+  const lightInset = (axis) => (inst, p) =>
+    Elements.insetsForPoint(inst.anchor, lightCenter(inst, p), { minX: 0, minY: 0, maxX: p.W, maxY: p.H })[axis];
+
+  // Parts of the light that aren't drawn yet: only noted in the project.
+  const PRESENT = [{ value: 'yes', text: 'Есть' }, { value: 'no', text: 'Нет' }];
+  UI.ELEMENT_MANAGERS.push({ key: 'lights', mgr: UI.createEmbeddableManager({
+    key: 'lights', label: 'Подсветка', addLabel: 'Добавить подсветку',
+    defaults: { anchor: 'top', insetX: lightInset('insetX'), insetY: lightInset('insetY') },
+    paramDefaults: { length: (inst, p) => lightLength(p) },
+    choices: [
+      { key: 'powerSupply', label: 'Блок питания', options: PRESENT },
+      { key: 'controller', label: 'Контроллер', options: PRESENT },
+      { key: 'button', label: 'Кнопка включения', options: PRESENT },
+    ]
+  }) });
+
   // Panel order of the element sections: the order of the data files in
   // index.html (the elements:begin block), right after the top-notch
   // section, whether a section's manager is hand-written or automatic.

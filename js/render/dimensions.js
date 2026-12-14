@@ -63,6 +63,12 @@ const Dimensions = (() => {
   const W_SHIFT = 0.4;             // per mm an inner line strays from its preferred spot
   const W_ROW = 150;               // per outer row further out
 
+  // Callout (an element's name with an arrow to it).
+  const CALLOUT_SHELF = 15;        // horizontal stretch of the leader next to the text
+  const CALLOUT_RISES = [40, 55, 70, 90, 120, 150]; // how far the text may be from the element
+  const W_CALLOUT_OFF_CENTER = 0.3; // per mm the arrow is away from the element's middle
+  const W_CALLOUT_ON_DIM = 10;      // per mm of a dimension's lines right next to the arrow
+
   function formatMm(len){
     const rounded = Math.round(len * 10) / 10;
     return (Number.isInteger(rounded) ? rounded : rounded.toFixed(1)) + ' мм';
@@ -293,6 +299,71 @@ const Dimensions = (() => {
 
 
 
+  // A placed instance's shapes in the element's own coordinates, with its
+  // instance parameters applied.
+  function localShapes(element, instance){
+    const data = element.VARIANTS[instance.type] || element.VARIANTS[element.defaultVariant];
+    return { data, shapes: Shapes.applyParams(data.shapes, element.params, instance) };
+  }
+
+  // Text with a leader ending in an arrow on the element's long middle line.
+  // Placed last, where it covers the least.
+  function placeCallout(text, element, instance, params, occ, geom, bounds){
+    const b = Shapes.bounds(localShapes(element, instance).shapes);
+    const alongX = b.maxX - b.minX >= b.maxY - b.minY;
+    const len = Math.max(b.maxX - b.minX, b.maxY - b.minY);
+    const mid = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
+    const tw = textWidth(text);
+    let best = null, bestScore = Infinity;
+    for (let k = -16; k <= 16; k++) {
+      const off = len * k / 40; // up to 40 % of the length either way
+      const tip = embeddableLocalToWorld({ x: mid.x + (alongX ? off : 0), y: mid.y + (alongX ? 0 : off) }, instance, params);
+      const nearTip = { minX: tip.x - 2 * ARROW_LEN, maxX: tip.x + 2 * ARROW_LEN, minY: tip.y - 2 * ARROW_LEN, maxY: tip.y + 2 * ARROW_LEN };
+      const onDims = occ.lines.reduce((sum, l) => sum + clipLen(l, nearTip), 0);
+      for (const rise of CALLOUT_RISES) for (const sy of [1, -1]) for (const sx of [1, -1]) {
+        let s = W_CALLOUT_OFF_CENTER * Math.abs(off) + W_CALLOUT_ON_DIM * onDims + rise;
+        if (s >= bestScore) continue;
+        const elbow = { x: tip.x + sx * rise * 0.7, y: tip.y + sy * rise };
+        const end = { x: elbow.x + sx * CALLOUT_SHELF, y: elbow.y };
+        const at = { x: end.x + sx * (TEXT_PAD + tw / 2), y: end.y };
+        const rect = { minX: at.x - tw / 2 - TEXT_PAD, maxX: at.x + tw / 2 + TEXT_PAD, minY: at.y - TEXT_H / 2 - TEXT_PAD, maxY: at.y + TEXT_H / 2 + TEXT_PAD };
+        const leader = [{ x1: tip.x, y1: tip.y, x2: elbow.x, y2: elbow.y }, { x1: elbow.x, y1: elbow.y, x2: end.x, y2: end.y }];
+        if (rect.minX < bounds.minX || rect.maxX > bounds.maxX || rect.minY < bounds.minY || rect.maxY > bounds.maxY) s += W_TEXT_OUTSIDE;
+        for (const r of occ.texts) {
+          if (rectsOverlap(r, rect)) s += W_TEXT_TEXT;
+          for (const l of leader) s += W_TEXT_DIMLINE * clipLen(l, r);
+        }
+        for (const l of occ.lines) {
+          s += W_TEXT_DIMLINE * clipLen(l, rect);
+          for (const m of leader) if (segsCross(l, m)) s += W_DIM_CROSS;
+        }
+        for (const f of occ.footprints) if (f.owner !== instance && rectsOverlap(f.clearBox, rect)) s += W_TEXT_FOREIGN;
+        if (s >= bestScore) continue;
+        geom.query(rect, (g) => { s += W_TEXT_GEOM * clipLen(g, rect); });
+        for (const l of leader) geom.query(segBox(l), (g) => { if (segsCross(g, l)) s += W_LINE_GEOM_CROSS; });
+        if (s < bestScore) { bestScore = s; best = { tip, elbow, leader, rect, at }; }
+      }
+    }
+    if (!best) return { entries: [], texts: [] };
+    const { tip, elbow, leader, rect, at } = best;
+    occ.texts.push(rect);
+    occ.lines.push(...leader);
+    const d = Math.hypot(elbow.x - tip.x, elbow.y - tip.y);
+    const ux = (elbow.x - tip.x) / d, uy = (elbow.y - tip.y) / d, hw = ARROW_WIDTH / 2;
+    const back = { x: tip.x + ux * ARROW_LEN, y: tip.y + uy * ARROW_LEN };
+    return {
+      entries: [
+        ...leader.map(l => ({ contour: [{ x: l.x1, y: l.y1, bulge: 0 }, { x: l.x2, y: l.y2, bulge: 0 }], layer: 'DIMENSIONS', closed: false })),
+        { contour: [
+          { x: tip.x, y: tip.y, bulge: 0 },
+          { x: back.x - uy * hw, y: back.y + ux * hw, bulge: 0 },
+          { x: back.x + uy * hw, y: back.y - ux * hw, bulge: 0 },
+        ], layer: 'DIMENSIONS', closed: true },
+      ],
+      texts: [{ x: at.x, y: at.y, text, angle: 0 }],
+    };
+  }
+
   // --------------------------------------------------------------------------
   // Requests. p1/p2 are the measured feature points; the dimension measures
   // their distance along `axis` ('h' = along x, 'v' = along y).
@@ -411,6 +482,32 @@ const Dimensions = (() => {
       }
     }
 
+    // Sizes set per instance (a parameter with `dimension: true`): the extent
+    // of the first shape it drives. Only for an instance that isn't turned to
+    // an odd angle: dimension lines are horizontal or vertical.
+    for (const element of Elements.all()){
+      if (!element.paramsKey) continue;
+      for (const prm of (element.params || []).filter(q => q.dimension)) {
+        for (const instance of (params[element.paramsKey] || [])) {
+          if (instance.dimensionsOn === false) continue;
+          const drive = prm.drives[0];
+          const shape = localShapes(element, instance).shapes.find(s => s.name === drive.shape);
+          if (!shape) continue;
+          const b = Shapes.bounds([shape]);
+          const ends = drive.field === 'h'
+            ? [{ x: (b.minX + b.maxX) / 2, y: b.minY }, { x: (b.minX + b.maxX) / 2, y: b.maxY }]
+            : [{ x: b.minX, y: (b.minY + b.maxY) / 2 }, { x: b.maxX, y: (b.minY + b.maxY) / 2 }];
+          const [p1, p2] = ends.map(q => embeddableLocalToWorld(q, instance, params));
+          const axis = Math.abs(p1.y - p2.y) < 0.01 ? 'h' : Math.abs(p1.x - p2.x) < 0.01 ? 'v' : null;
+          if (!axis) continue;
+          // beside the shape, never on top of it
+          const w = wOf(axis, p1);
+          const half = (drive.field === 'h' ? b.maxX - b.minX : b.maxY - b.minY) / 2;
+          addInner(request(axis, p1, p2, { owner: instance, pref: w + half + 15, avoid: [w - half - 10, w + half + 10] }));
+        }
+      }
+    }
+
     // Underframe: the horizontal inset from the tabletop's left edge to the
     // frame (inside, along the frame's top), and the vertical shift away
     // from its centered position (outside, on the left).
@@ -459,6 +556,7 @@ const Dimensions = (() => {
       for (let d = -INNER_RANGE; d <= INNER_RANGE; d += INNER_STEP){
         const L = req.pref + d;
         if (L < INNER_MARGIN || L > maxW - INNER_MARGIN) continue;
+        if (req.avoid && L > req.avoid[0] && L < req.avoid[1]) continue;
         for (const side of [1, -1]) specs.push({ L, side, cost: W_SHIFT * Math.abs(d) });
       }
       if (!specs.length) specs.push({ L: req.pref, side: 1, cost: 0 });
@@ -479,6 +577,17 @@ const Dimensions = (() => {
     }
     outer.sort((r1, r2) => (r1.b - r1.a) - (r2.b - r2.a)).forEach(placeOuter);
     overall.forEach(placeOuter);
+
+    for (const element of Elements.all()){
+      if (!element.paramsKey) continue;
+      for (const instance of (params[element.paramsKey] || [])) {
+        const { callout } = localShapes(element, instance).data;
+        if (!callout) continue;
+        const out = placeCallout(callout, element, instance, params, occ, geom, tableBounds);
+        entries.push(...out.entries);
+        texts.push(...out.texts);
+      }
+    }
 
     return { entries, texts };
   }

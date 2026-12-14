@@ -31,6 +31,7 @@
 //   items.hub[]                                      -> USB-C hubs
 //   items.phone[]                                    -> phone stands
 //   opts.pcHanger + hangerSide                       -> PC holder
+//   opts.light + lightType (ERP: "Подсветка ...")    -> light, default place
 //   ERP: "Встроенный пульт SST"                      -> embeddedUsb pult +
 //                                                       big cable pocket
 //   ERP: "Выдвижной ящик 610мм"                      -> drawer610 pull-out
@@ -39,8 +40,8 @@
 //                                                       -> nearest T-slot (none without one)
 //   items.outlets[].color                            -> saved, not drawn
 //   ERP: frame article, manager's comments           -> saved, not drawn
-//   what has no element or no geometry here (light,
-//   PC button, Alice, unknown frames and hubs, ...)  -> "Нет на чертеже" list
+//   what has no element or no geometry here (PC button,
+//   Alice, unknown frames and hubs, ...)             -> "Нет на чертеже" list
 //                                                       (orderExtras) + warning
 //   shape 'corner', fit.*                            -> NOT supported here;
 //     'corner' aborts the import, fit.* is only the configurator's laptop/monitor
@@ -107,7 +108,8 @@ const ConfiguratorImport = (() => {
   // Options of the form's finish-colour <select> (#woodTint).
   const TINTS = ['natural', 'white', 'honey', 'walnut', 'wenge', 'gray'];
 
-  const LIGHT_LABELS = { rgb: 'RGB с пультом', white: 'обычная' };
+  // The configurator's lightType and ERP's component variant -> our variants.
+  const LIGHT_VARIANTS = { rgb: 'rgb', white: 'led', led: 'led' };
 
   function isConfigurator(obj){
     return !!obj && typeof obj === 'object' && typeof obj.shape === 'string'
@@ -330,6 +332,26 @@ const ConfiguratorImport = (() => {
       defaulted.push('подвес для ПК');
     }
 
+    // Light: neither the configurator nor ERP says where, so it always goes
+    // to the default place. A manager's own entry has no variant, only a name.
+    const lights = [];
+    const LIGHT = /подсветк/i;
+    const lightComp = components.find(x => LIGHT.test(x.type || ''));
+    const lightNames = [
+      ...(lightComp ? [lightComp.type, componentName(lightComp)] : []),
+      ...featureNames.filter(n => LIGHT.test(n) && !OTHER_GOODS.test(n)),
+    ];
+    if (opts.light || lightNames.length) {
+      const names = lightNames.join(' ');
+      const type = LIGHT_VARIANTS[lightComp && lightComp.variant] || LIGHT_VARIANTS[opts.light && c.lightType]
+        || (/RGB/i.test(names) ? 'rgb' : /LED/i.test(names) ? 'led' : null);
+      if (!type) warnings.push('Тип подсветки в заказе не указан — поставлена LED.');
+      const light = { type: type || 'led' };
+      if (/кнопк/i.test(names)) light.button = 'yes';
+      lights.push(light);
+      defaulted.push('подсветка');
+    }
+
     // Everything else that was ordered for the table goes to the list.
     // [what it is, is it on the drawing]
     const DRAWN = [
@@ -342,6 +364,7 @@ const ConfiguratorImport = (() => {
       [/розет/i, outletBlocks.length],
       [/(лоток|подвес) для сетевого/i, trays.length],
       [/^подвес для ПК$/i, pcHolders.length],
+      [LIGHT, lights.length],
       [/USB-?hub/i, (items.hub || []).length || usbHubs.length],
     ];
     const isDrawn = (name) => DRAWN.some(([re, drawn]) => re.test(name) && drawn);
@@ -359,10 +382,6 @@ const ConfiguratorImport = (() => {
     for (const name of (erp && erp.itemNames) || []) {
       if (TABLE_EXTRA_LINE.test(name) && !OTHER_GOODS.test(name) && !isDrawn(name)) addExtra(name);
     }
-    // plain configurator JSON: no components to name the light
-    if (opts.light && !components.some(x => /подсветк/i.test(x.type || ''))) {
-      extras.push('Подсветка' + (LIGHT_LABELS[c.lightType] ? ` (${LIGHT_LABELS[c.lightType]})` : ''));
-    }
     values.orderExtras = extras.join('\n');
     if (extras.length) warnings.push('Нет в редакторе, записано в «Нет на чертеже»: ' + extras.join('; ') + '.');
 
@@ -377,7 +396,7 @@ const ConfiguratorImport = (() => {
         values,
         instances: {
           topNotches, pults, chargers, usbChargers, usbHubs, outletBlocks,
-          phoneStands, trays, pullouts, pcHolders, cablePockets,
+          phoneStands, trays, pullouts, pcHolders, cablePockets, lights,
         },
       },
       warnings,

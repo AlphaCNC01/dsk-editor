@@ -222,6 +222,9 @@
     // Instance parameters (the element's `params`, see Shapes.applyParams):
     // one number field each; empty = the parameter's default.
     const params = cfg.params || (element && element.params) || [];
+    // cfg.paramDefaults: { key: (inst, p) => number } replaces a parameter's
+    // fixed default with a live one, like a function-valued inset.
+    const paramDefault = (prm, inst, p) => evalVal((cfg.paramDefaults || {})[prm.key] ?? prm.default, inst, p);
     // Instance data that doesn't change the geometry (the outlet block's
     // colour): one select each, [{ key, label, options: [{ value, text }] }].
     // Starts on '' ("not set").
@@ -372,6 +375,11 @@
 
         const inpY = row.querySelector('input[data-field="insetY"]');
         if (inpY && defY != null) inpY.placeholder = defY;
+
+        for (const prm of params) {
+          const inp = row.querySelector(`input[data-field="${prm.key}"]`);
+          if (inp) inp.placeholder = paramDefault(prm, inst, p);
+        }
       });
 
       updateCableTargetOptions(container, mgr.items, p);
@@ -388,7 +396,7 @@
         insetX: it.insetX != null ? it.insetX : evalVal(d.insetX, it, p),
         insetY: it.insetY != null ? it.insetY : evalVal(d.insetY, it, p)
       };
-      for (const prm of params) if (out[prm.key] == null) out[prm.key] = prm.default;
+      for (const prm of params) if (out[prm.key] == null) out[prm.key] = paramDefault(prm, it, p);
       return out;
     });
 

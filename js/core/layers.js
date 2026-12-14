@@ -222,6 +222,11 @@ const Layers = (() => {
     style: { stroke: '#e0a84a', fillOpacity: 0.15, strokeWidth: 1.5, dashed: true },
     machining: { side: 'bottom', depth: 15, depthAnchor: 'bottom', millType: 'pocket', entry: 'spiral' } },
 
+  // 15.5 mm wide groove the light's 18 mm profile sits in (js/elements/light.js)
+  LIGHT_GROOVE: { name: 'LIGHT_GROOVE', color: 4,
+    style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
+    machining: { side: 'bottom', depth: 6, depthAnchor: 'bottom', millType: 'pocket', entry: 'zigzag' } },
+
   // dimension lines — pure reference, never milled, so no `machining` at all
   DIMENSIONS: { name: 'DIMENSIONS', color: 1,
     style: { stroke: '#4d82ff', fillOpacity: 1, strokeWidth: 1, level: 6 } },

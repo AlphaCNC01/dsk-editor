@@ -211,6 +211,7 @@
   fieldset[data-section="usbHubs"]      { --hue:190; }
   fieldset[data-section="cablePockets"] { --hue:40;  }
   fieldset[data-section="pcHolders"]    { --hue:255; }
+  fieldset[data-section="lights"]       { --hue:102; }
   .field{ margin-bottom:12px; }
   .field:last-child{ margin-bottom:0; }
   .field label{
