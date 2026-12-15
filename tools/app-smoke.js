@@ -1,0 +1,181 @@
+#!/usr/bin/env node
+// ============================================================================
+// app-smoke — drives the main editor (index.html) in headless Chrome/Edge
+// with real mouse and keyboard events and checks what can't be seen from
+// the geometry alone:
+//   - the layout checks (js/core/validate.js) find what they should, on
+//     layouts broken on purpose, and stay silent on a clean one; the badge
+//     shows their number;
+//   - a click on an element goes to its settings (its row flashes, the
+//     cursor goes into its field), nothing is drawn over the preview, a
+//     click on the empty tabletop does nothing;
+//   - Ctrl+Z / Ctrl+Y (by key position: the Russian layout too) undo and
+//     redo field edits, list additions and removals; loading a project
+//     starts a new history.
+//   node tools/app-smoke.js        prints each check, exit 1 on a failure
+// ============================================================================
+const path = require('path');
+const { openPage, sleep } = require('./lib/browser');
+const { ROOT } = require('./lib/load-app');
+
+let failed = 0;
+function check(name, ok, detail){
+  if (!ok) failed++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail !== undefined ? '  — ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)) : ''}`);
+}
+
+// A clean project to start every case from.
+const BASE = {
+  fileType: 'tabletop-layout-project', version: 2,
+  values: {
+    orderNumber: 'DSK-TEST', rectW: '1600', rectH: '800', rectThickness: '30', rTop: '5', rBottom: '50', rNotch: '50',
+    tabletopShape: 'rect', underframeType: 'Rival-Home', underframeInsetH: '50', underframeInsetV: '0', dimensionsOn: true,
+  },
+  instances: {},
+};
+const project = (values = {}, instances = {}) => ({ ...BASE, values: { ...BASE.values, ...values }, instances });
+
+(async () => {
+  const page = await openPage(path.join(ROOT, 'index.html'), { wait: 2500 });
+  const ev = (e) => page.evaluate(e);
+  const json = async (e) => JSON.parse(await ev(`JSON.stringify(${e})`));
+  const load = (data) => ev(`UI.applyProjectData(${JSON.stringify(data)}), 1`);
+  const codes = async (data, opts = '{}') => { await load(data); return json(`UI.validate(${opts}).map(i => i.code)`); };
+  const mouse = (type, pt, extra = {}) => page.send('Input.dispatchMouseEvent', { type, x: pt.x, y: pt.y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...extra });
+  const click = async (pt) => { await mouse('mouseMoved', pt, { buttons: 0 }); await mouse('mousePressed', pt); await mouse('mouseReleased', pt); await sleep(100); };
+  // drawing mm (Y up) -> page pixel
+  const at = (x, y) => json(`(() => { const s = document.getElementById('stage'); const H = UI.readParams().H;
+    const q = new DOMPoint(${x}, H - ${y}).matrixTransform(s.getScreenCTM()); return { x: q.x, y: q.y }; })()`);
+  const key = async (code, mods = 0, keyName) => {
+    const k = keyName || code.replace(/^Key/, '').toLowerCase();
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, modifiers: mods, windowsVirtualKeyCode: code.startsWith('Key') ? code.charCodeAt(3) : 27 });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, modifiers: mods });
+    await sleep(100);
+  };
+  const CTRL = 2, SHIFT = 8;
+
+  try {
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1500, height: 900, deviceScaleFactor: 1, mobile: false });
+    await sleep(300);
+
+    // ---------- checks ----------
+    check('clean project: no problems', (await codes(project({}, {
+      chargers: [{ anchor: 'topRight', insetX: 300, insetY: 200 }],
+    }))).length === 0, await json('UI.validate()'));
+
+    let c = await codes(project({}, { chargers: [{ anchor: 'topRight', insetX: -200, insetY: 200 }] }));
+    check('element off the tabletop: outside', c.includes('outside'), c);
+
+    c = await codes(project({}, { chargers: [{ anchor: 'center', insetX: 0, insetY: 0 }, { anchor: 'center', insetX: 20, insetY: 0 }] }));
+    check('two chargers in one place: overlap', c.includes('overlap'), c);
+
+    c = await codes(project({}, {
+      chargers: [{ anchor: 'center', insetX: 0, insetY: 0 }],
+      phoneStands: [{ anchor: 'center', insetX: 0, insetY: 0 }],
+    }));
+    check('phone slot over a charger pocket: wall', c.includes('wall'), c);
+
+    c = await codes(project({ rectW: '2000', underframeType: 'MoveDesk-MAX' }));
+    check('frame wider than its range: frameWidth', c.includes('frameWidth'), c);
+
+    c = await codes(project({ frameArticle: 'DM70-BK' }));
+    check('frame article of another underframe: frameArticle', c.includes('frameArticle'), c);
+
+    c = await codes(project({ tabletopShape: 'corner', cornerSide: 'right', cornerW: '1700', cornerD: '300' }));
+    check('corner cut wider than the tabletop: cornerCut', c.includes('cornerCut'), c);
+
+    // A channel the router can't lay: stand the router down for a moment.
+    c = await codes(project({}, {
+      chargers: [{ anchor: 'center', insetX: 0, insetY: 0, cableTarget: 'smallPocket:0' }],
+      cablePockets: [{ type: 'small', anchor: 'topLeft', insetX: 300, insetY: 100 }],
+    }));
+    check('routed channel: no channel problem', !c.includes('channel'), c);
+    await ev(`window.__route = ChannelRouter.route; ChannelRouter.route = (r) => r.map(() => null); 1`);
+    c = await json(`UI.validate().map(i => i.code)`);
+    await ev(`ChannelRouter.route = window.__route; 1`);
+    check('channel that could not be laid: channel', c.includes('channel'), c);
+
+    // ---------- badge ----------
+    await load(project({}, { chargers: [{ anchor: 'center', insetX: 0, insetY: 0 }, { anchor: 'center', insetX: 20, insetY: 0 }] }));
+    await sleep(700);
+    const badge = await json(`(() => { const b = document.getElementById('issuesBadge'); return { hidden: b.hidden, text: b.textContent }; })()`);
+    check('badge shows the number of problems', !badge.hidden && /⚠ \d/.test(badge.text), badge);
+    await load(project());
+    await sleep(700);
+    check('badge hidden when clean', await ev(`document.getElementById('issuesBadge').hidden`));
+
+    // ---------- click to go to the settings ----------
+    await load(project({}, {
+      chargers: [{ anchor: 'topRight', insetX: 300, insetY: 200 }, { anchor: 'topLeft', insetX: 400, insetY: 200 }],
+      topNotches: [{ type: 'tslot', width: 300, offset: 0, r: 5 }],
+    }));
+    await sleep(300);
+    const focused = () => json(`(() => { const a = document.activeElement; return { id: a.id || null, field: a.dataset.field || null, idx: a.dataset.idx || null, list: a.closest('[id$="List"]')?.id || null }; })()`);
+    const flashing = () => json(`[...document.querySelectorAll('.flash')].map(n => n.closest('[id$="List"]')?.id || n.dataset.section)`);
+
+    await click(await at(400, 600));
+    let f = await focused();
+    check('click on a charger: cursor in its X field', f.field === 'insetX' && f.idx === '1' && f.list === 'chargersList', f);
+    check('its row flashes', JSON.stringify(await flashing()) === '["chargersList"]', await flashing());
+    const hue = await ev(`getComputedStyle(document.querySelectorAll('#chargersList > .instance-row')[1]).getPropertyValue('--hue').trim()`);
+    check('in its section\'s hue', hue === '55', hue);
+    check('nothing drawn over the preview', await ev(`!document.querySelector('#selectionOverlay')`));
+    await sleep(1300);
+    check('the flash is gone after a moment', (await flashing()).length === 0, await flashing());
+
+    await click(await at(800, 790));
+    f = await focused();
+    check('click in a T-slot: its cutout\'s fields', f.list === 'topNotchesList' && f.idx === '0', f);
+
+    // the middle of the left leg's top plate
+    const leg = await json(`(() => { const e = Drawing.build(UI.readParams()).find(e => e.source && e.source.key === 'underframe' && e.layer === 'PHYSICAL');
+      const xs = e.contour.map(v => v.x), ys = e.contour.map(v => v.y);
+      return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 }; })()`);
+    await click(await at(leg.x, leg.y));
+    f = await focused();
+    check('click on the underframe: its type select', f.id === 'underframeType', f);
+    check('its section flashes', JSON.stringify(await flashing()) === '["underframe"]', await flashing());
+
+    await ev(`document.activeElement.blur(), 1`);
+    await click(await at(800, 500));
+    f = await focused();
+    check('click on the empty tabletop: no field gets the cursor', !f.field && !f.id, f);
+
+    // ---------- undo / redo ----------
+    await load(project());
+    await sleep(700);
+    await ev(`(() => { const i = document.getElementById('rectW'); i.focus(); i.value = '1750'; i.dispatchEvent(new Event('input', { bubbles: true })); })(), 1`);
+    await sleep(800);
+    await ev(`document.getElementById('rectW').blur(), 1`);
+    await key('KeyZ', CTRL);
+    check('Ctrl+Z undoes a field edit', await ev(`document.getElementById('rectW').value`) === '1600', await ev(`document.getElementById('rectW').value`));
+    await key('KeyY', CTRL);
+    check('Ctrl+Y redoes it', await ev(`document.getElementById('rectW').value`) === '1750', await ev(`document.getElementById('rectW').value`));
+    await key('KeyZ', CTRL | SHIFT);
+    check('Ctrl+Shift+Z with nothing to redo changes nothing', await ev(`document.getElementById('rectW').value`) === '1750');
+
+    await ev(`document.getElementById('addChargersBtn').click(), 1`);
+    await sleep(800);
+    check('a charger was added', await ev(`UI.readParams().chargers.length`) === 1);
+    await key('KeyZ', CTRL, 'я'); // Russian layout: same key, another letter
+    check('Ctrl+Z (Russian layout) undoes the addition', await ev(`UI.readParams().chargers.length`) === 0);
+    await key('KeyZ', CTRL);
+    check('second Ctrl+Z goes one more step back', await ev(`document.getElementById('rectW').value`) === '1600');
+
+    await ev(`(() => { const i = document.getElementById('orderComment'); i.focus(); })(), 1`);
+    await key('KeyZ', CTRL);
+    check('Ctrl+Z in a text field is left to the browser', await ev(`document.getElementById('rectW').value`) === '1600');
+    await ev(`document.activeElement.blur(), 1`);
+
+    await load(project({ rectW: '1900' }));
+    await sleep(700);
+    await key('KeyZ', CTRL);
+    check('loading a project starts a new history', await ev(`document.getElementById('rectW').value`) === '1900');
+
+    check('no page errors', !page.errors.length, page.errors);
+  } finally {
+    await page.close();
+  }
+  console.log(failed ? `\n${failed} FAILED` : '\nall ok');
+  process.exit(failed ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
