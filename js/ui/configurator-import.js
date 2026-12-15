@@ -53,9 +53,9 @@
 // ============================================================================
 const ConfiguratorImport = (() => {
   // Used when the configurator leaves ergoOuter/ergoInner/ergoD as null
-  // ("site default"): the sizes the site itself draws and dimensions
-  // (45 / 33 / 4 cm) for an untouched ergo notch.
-  const ERGO_DEFAULTS = { outer: 450, inner: 330, depth: 40 };
+  // ("site default"): the real default ergo notch, the same as the form's
+  // own defaults in index.html (68 / 57 / 5 cm).
+  const ERGO_DEFAULTS = { outer: 680, inner: 570, depth: 50 };
 
   // Thickness options the form's <select> actually has.
   const THICKNESS_OPTIONS = [30, 40];
