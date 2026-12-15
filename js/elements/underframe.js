@@ -8,6 +8,7 @@ defineElement({
   notes: `Подстолье: геометрия одной (левой) опоры для каждого типоразмера. Правая опора строится зеркально (js/elements/logic/underframe.js).
 (0,0) — середина внешнего (левого) края опоры. Отступ underframeInsetH считается от края столешницы до этой точки, underframeInsetV — сдвиг от середины столешницы по вертикали.
 Исходные данные — SVG из ArtCAM; окружности из кубических Безье переведены в точные дуги.
+frameWidthMin / frameWidthMax — пределы раздвижки рамы, мм: расстояние между внешними краями опор (= ширина столешницы − 2 × отступ). null — не задано, проверки нет.
 Ноги на полу (X2DM-PRO, DM70, RH60) — в слое PHYSICAL_BELOW (пунктир), остальное прилегает к столешнице — PHYSICAL.`,
   variants: {
     '60': {
@@ -15,6 +16,8 @@ defineElement({
       label: 'Подъемное подстолье Deskos ST60',
       supplierSku: '',
       supplierMark: '',
+      frameWidthMin: null,
+      frameWidthMax: null,
       width: 503,
       height: 575,
       shapes: [
@@ -37,6 +40,8 @@ defineElement({
       label: 'Подъемное подстолье Deskos ST70 усиленное',
       supplierSku: '',
       supplierMark: '',
+      frameWidthMin: null,
+      frameWidthMax: null,
       width: 548,
       height: 575,
       shapes: [
@@ -58,6 +63,8 @@ defineElement({
       label: 'Подстолье',
       supplierSku: '',
       supplierMark: '',
+      frameWidthMin: 1100,
+      frameWidthMax: 2000,
       width: 504,
       height: 700,
       shapes: [
@@ -145,6 +152,8 @@ defineElement({
       label: 'Подъемное подстолье Deskos DM70 усиленное',
       supplierSku: '',
       supplierMark: '',
+      frameWidthMin: 980,
+      frameWidthMax: 1500,
       width: 475,
       height: 700,
       shapes: [
@@ -164,6 +173,8 @@ defineElement({
       label: 'Подъемное подстолье Deskos RH60',
       supplierSku: '',
       supplierMark: '',
+      frameWidthMin: 1120,
+      frameWidthMax: 1620,
       width: 560,
       height: 580,
       shapes: [
@@ -184,6 +195,8 @@ defineElement({
       label: 'Подъемное подстолье Deskos DMDF',
       supplierSku: '',
       supplierMark: '',
+      frameWidthMin: null,
+      frameWidthMax: null,
       width: 402.5,
       height: 470,
       shapes: [

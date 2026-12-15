@@ -107,6 +107,28 @@
     thicknessBadge.hidden = false;
   }
 
+  // Under the underframe's inset fields: the frame width this tabletop
+  // and inset need (between the legs' outer edges), the frame's range
+  // when known, and a red warning when the width is outside it (see
+  // checkWidth in js/elements/logic/underframe.js). Preview only.
+  const underframeWidthInfo = el('underframeWidthInfo');
+  const underframeLogic = Elements.all().find(e => e.id === 'underframe');
+  function updateUnderframeWidthInfo(p){
+    const check = underframeLogic && p.W > 0 ? underframeLogic.checkWidth(p) : null;
+    underframeWidthInfo.hidden = !check;
+    if (!check) return;
+    const range = check.min !== null || check.max !== null
+      ? ` (раздвигается ${check.min ?? '?'}–${check.max ?? '?'} мм)`
+      : ' (пределы раздвижки не заданы)';
+    underframeWidthInfo.textContent = `Ширина рамы: ${check.width} мм${range}`;
+    underframeWidthInfo.classList.toggle('underframe-warning', !!check.message);
+    if (check.message) {
+      const warn = document.createElement('div');
+      warn.textContent = '⚠ ' + check.message;
+      underframeWidthInfo.appendChild(warn);
+    }
+  }
+
   function render(){
     updateDocTitle();
 

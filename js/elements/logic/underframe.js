@@ -37,7 +37,30 @@ Elements.register((() => {
     ];
   }
 
-  return { id: 'underframe', buildContours, get VARIANTS(){ return variants(); } };
+  // Frame width = distance between the legs' outer edges (each leg's
+  // origin is on its outer edge, underframeInsetH in from the tabletop's
+  // edge). Compared with the variant's frameWidthMin / frameWidthMax, the
+  // range the frame's telescopic beams can be set to; a null limit is not
+  // checked. Returns null without an underframe, else
+  // { width, min, max, message } with message = null when it fits.
+  function checkWidth(p){
+    if (!p.underframeType || p.underframeType === 'none') return null;
+    const data = variants()[p.underframeType];
+    if (!data) return null;
+    const width = p.W - 2 * (p.underframeInsetH || 0);
+    const min = Number.isFinite(data.frameWidthMin) ? data.frameWidthMin : null;
+    const max = Number.isFinite(data.frameWidthMax) ? data.frameWidthMax : null;
+    const name = data.sku || p.underframeType;
+    let message = null;
+    if (min !== null && width < min) {
+      message = `Рама ${name} не сдвигается уже ${min} мм, а нужно ${width} мм (на ${min - width} мм меньше). Уменьшите отступ подстолья или выберите другое.`;
+    } else if (max !== null && width > max) {
+      message = `Рама ${name} не раздвигается шире ${max} мм, а нужно ${width} мм (на ${width - max} мм больше). Увеличьте отступ подстолья или выберите другое.`;
+    }
+    return { width, min, max, message };
+  }
+
+  return { id: 'underframe', buildContours, checkWidth, get VARIANTS(){ return variants(); } };
 })(), { after: 'tabletopOutline' });
 
 // The underframe type <select> is static markup in index.html apart from
