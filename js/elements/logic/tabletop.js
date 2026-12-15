@@ -158,13 +158,13 @@ Elements.register((() => {
       out.push({ corners: [
         { pt: [cx - notchBottom/2, 0], r: rNotch }, { pt: [cx - notchTop/2, notchH], r: rNotch },
         { pt: [cx + notchTop/2, notchH], r: rNotch }, { pt: [cx + notchBottom/2, 0], r: rNotch },
-      ] });
+      ], source: { key: 'shape' } });
     }
-    for (const notch of (topNotches || [])) {
-      if (notch.type === 'none' || !(notch.width > 0)) continue;
+    (topNotches || []).forEach((notch, index) => {
+      if (notch.type === 'none' || !(notch.width > 0)) return;
       const corners = oneNotchCorners({ ...notch, __H: H }, W);
-      if (corners.length) out.push({ corners, tslot: notch.type === 'tslot' ? notch : null });
-    }
+      if (corners.length) out.push({ corners, tslot: notch.type === 'tslot' ? notch : null, source: { key: 'topNotches', index } });
+    });
     return out;
   }
 
@@ -235,23 +235,38 @@ Elements.register((() => {
   function buildContours(p){
     const base = baseShapeCorners(p), cutouts = cutoutPolygons(p);
     const parts = [];
+    const source = { key: 'tabletop' };
     // As drawn: every cutout subtracted.
     for (const corners of subtractCutouts(base, cutouts.map(c => c.corners)))
-      parts.push({ contour: Geo.roundedPolygon(corners), layer: 'OUTLINE' });
+      parts.push({ contour: Geo.roundedPolygon(corners), layer: 'OUTLINE', source });
     // For the machine: T-slots stay closed, they are cut separately below.
     for (const corners of subtractCutouts(base, cutouts.filter(c => !c.tslot).map(c => c.corners)))
-      parts.push({ contour: Geo.roundedPolygon(corners), layer: 'OUTLINE_CNC' });
-    for (const { tslot } of cutouts) {
+      parts.push({ contour: Geo.roundedPolygon(corners), layer: 'OUTLINE_CNC', source });
+    for (const { tslot, source } of cutouts) {
       if (!tslot) continue;
       // Direction the cutter advances into the table: away from the edge
       // the slot opens on (the top edge: straight down), or a given angle
       // (degrees, counter-clockwise from +X) when the slot sets one.
       const a = Number.isFinite(tslot.entryAngle) ? tslot.entryAngle * Math.PI / 180 : -Math.PI / 2;
-      parts.push({ contour: tSlotEntryRegion(tslot, p), layer: 'TSLOT_ENTRY', entryDir: { x: Math.cos(a), y: Math.sin(a) } });
-      parts.push({ contour: tSlotBaseContour(tslot, p), layer: 'TSLOT_CUT' });
+      parts.push({ contour: tSlotEntryRegion(tslot, p), layer: 'TSLOT_ENTRY', entryDir: { x: Math.cos(a), y: Math.sin(a) }, source });
+      parts.push({ contour: tSlotBaseContour(tslot, p), layer: 'TSLOT_CUT', source });
     }
     return parts;
   }
 
-  return { id: 'tabletopOutline', buildContours };
+  // The material each cutout removes (sharp corners), with the form part
+  // it comes from: the ergo notch and the corner cut ('shape'), each top
+  // notch ('topNotches', index). They are air in the drawing, so the
+  // preview's click-to-select finds them here rather than in the contours.
+  function cutoutRegions(p){
+    const sharp = corners => Geo.roundedPolygon(corners.map(c => ({ pt: c.pt, r: 0 })));
+    const out = cutoutPolygons(p).map(c => ({ contour: sharp(c.corners), source: c.source }));
+    const cut = tabletopCornerCut(p);
+    if (cut) out.push({ source: { key: 'shape' }, contour: sharp([
+      { pt: [cut.x0, 0] }, { pt: [cut.x1, 0] }, { pt: [cut.x1, cut.d] }, { pt: [cut.x0, cut.d] },
+    ]) });
+    return out;
+  }
+
+  return { id: 'tabletopOutline', buildContours, cutoutRegions };
 })());

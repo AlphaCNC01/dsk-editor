@@ -9,7 +9,10 @@
 //     buildContours(params) -> [{ contour: [{x,y,bulge},...], layer: 'OUTLINE' }]
 //   }
 // buildContours receives the full params object and returns a list of
-// (contour, layer) pairs. Multiple contours let one element draw several
+// (contour, layer) pairs. A pair may also carry `source: { key, index? }`,
+// the list (params key, e.g. 'chargers') and row it was drawn for, or a
+// fixed part of the form ('tabletop', 'shape', 'underframe'): used by the
+// preview's click-to-select and by the layout checks, ignored by exports. Multiple contours let one element draw several
 // disconnected shapes (e.g. an embeddable element's own mounting holes on
 // one layer alongside its main cutout on another). Positioning helpers
 // below let an element resolve "20mm from the left edge" / "centered" /
@@ -197,20 +200,24 @@ function registerSimpleEmbeddable({ id, paramsKey, variants, defaultVariant, par
   function buildContours(p){
     const instances = p[paramsKey] || [];
     const entries = [];
-    for (const instance of instances){
+    instances.forEach((instance, index) => {
       const data = variants[instance.type] || variants[defaultVariant];
-      if (!data) continue;
+      if (!data) return;
       const { center, rotation, mirror } = resolveEmbeddableWorldTransform(instance, p);
 
       // Instance parameters (see Shapes.applyParams) rebuild the parts.
       const shapes = params && data.shapes ? Shapes.applyParams(data.shapes, params, instance) : null;
       const parts = shapes && shapes !== data.shapes ? Shapes.toParts(shapes) : data.parts;
+      // Which instance drew it: the preview's click-to-select and the
+      // layout checks (js/core/validate.js) go back from a contour to its
+      // list row by it. Exports ignore it.
+      const source = { key: paramsKey, index };
       for (const { verts, layer } of parts){
         // All transforms (mirror, rotate) are applied relative to (0,0).
         const placed = Geo.translate(Geo.rotate(Geo.mirror(verts, mirror), rotation), center.x, center.y);
-        entries.push({ contour: placed, layer });
+        entries.push({ contour: placed, layer, source });
       }
-    }
+    });
     return entries;
   }
 

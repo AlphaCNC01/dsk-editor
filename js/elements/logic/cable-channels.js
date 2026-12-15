@@ -70,17 +70,19 @@ Elements.register((() => {
   // One routing request per source instance that has a target: its node,
   // the candidate target nodes, and the channel's width/layer (fixed per
   // SOURCE element, see the top comment).
-  function collectRequests(sourceInstances, sourceVariantsById, width, layer, p, requests){
-    for (const instance of (sourceInstances || [])){
-      if (!instance.cableTarget || instance.cableTarget === 'none') continue;
+  // `key` (the instances' params key) tags the channel with the instance
+  // it serves, like every other contour (see Elements).
+  function collectRequests(key, sourceVariantsById, width, layer, p, requests){
+    (p[key] || []).forEach((instance, index) => {
+      if (!instance.cableTarget || instance.cableTarget === 'none') return;
       const variant = sourceVariantsById[instance.type] || sourceVariantsById.standard;
-      if (!variant || !variant.cableNode) continue;
+      if (!variant || !variant.cableNode) return;
       const targets = resolveCableTargets(instance.cableTarget, p);
-      if (!targets.length) continue; // chosen target no longer exists — skip, don't fall back
+      if (!targets.length) return; // chosen target no longer exists — skip, don't fall back
       const sourcePt = embeddableLocalToWorld(variant.cableNode, instance, p);
       const sourceDir = embeddableLocalDirToWorld(variant.cableNode.dir, instance, p);
-      requests.push({ source: { x: sourcePt.x, y: sourcePt.y, dir: sourceDir }, targets, width, layer });
-    }
+      requests.push({ source: { x: sourcePt.x, y: sourcePt.y, dir: sourceDir }, targets, width, layer, owner: { key, index }, cableTarget: instance.cableTarget });
+    });
   }
 
   // Layers a channel must keep clear of: everything milled from the
@@ -95,12 +97,19 @@ Elements.register((() => {
     return !(def.machining && def.machining.side === 'top');
   }
 
-  function buildContours(p){
+  // Every channel the project asks for (a source with an existing target),
+  // routed or not: the layout checks compare it with what got drawn.
+  function requestsOf(p){
     const requests = [];
-    collectRequests(p.chargers, Elements.def('wirelessCharger').variants, 4, 'CABLE_CHANNEL_4', p, requests);
-    collectRequests(p.usbChargers, Elements.def('usbCharger').variants, 4, 'CABLE_CHANNEL_4', p, requests);
-    collectRequests(p.usbHubs, Elements.def('usbHub').variants, 5.5, 'CABLE_CHANNEL_5_5', p, requests);
-    collectRequests(p.pults, Elements.def('pult').variants, 5.5, 'CABLE_CHANNEL_5_5', p, requests);
+    collectRequests('chargers', Elements.def('wirelessCharger').variants, 4, 'CABLE_CHANNEL_4', p, requests);
+    collectRequests('usbChargers', Elements.def('usbCharger').variants, 4, 'CABLE_CHANNEL_4', p, requests);
+    collectRequests('usbHubs', Elements.def('usbHub').variants, 5.5, 'CABLE_CHANNEL_5_5', p, requests);
+    collectRequests('pults', Elements.def('pult').variants, 5.5, 'CABLE_CHANNEL_5_5', p, requests);
+    return requests;
+  }
+
+  function buildContours(p){
+    const requests = requestsOf(p);
     if (!requests.length) return [];
     const obstacles = [], outlines = [];
     for (const element of Elements.all()){
@@ -111,8 +120,8 @@ Elements.register((() => {
       }
     }
     const contours = ChannelRouter.route(requests, obstacles, outlines);
-    return requests.map((r, i) => contours[i] && { contour: contours[i], layer: r.layer }).filter(Boolean);
+    return requests.map((r, i) => contours[i] && { contour: contours[i], layer: r.layer, source: r.owner }).filter(Boolean);
   }
 
-  return { id: 'cableChannels', buildContours };
+  return { id: 'cableChannels', buildContours, requests: requestsOf };
 })());

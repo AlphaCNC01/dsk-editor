@@ -29,7 +29,7 @@ Elements.register((() => {
   function buildSide(data, centerX, centerY, mirrorX){
     return data.parts.map(({ verts, layer }) => {
       const v = mirrorX ? Geo.mirror(verts, 'vertical') : verts;
-      return { contour: Geo.translate(v, centerX, centerY), layer };
+      return { contour: Geo.translate(v, centerX, centerY), layer, source: { key: 'underframe' } };
     });
   }
 

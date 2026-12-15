@@ -157,7 +157,21 @@
     shapeInfo.classList.toggle('underframe-warning', p.tabletopShape === 'corner' && !tabletopCornerCut(p));
   }
 
+  // Called after every render with { p, entries } (entries: the drawn
+  // contours, null when nothing could be drawn): the checks badge, the
+  // selection highlight and the undo history hang on it. A failing hook
+  // never breaks the preview.
+  const renderHooks = [];
+  function onRender(fn){ renderHooks.push(fn); }
+
   function render(){
+    const result = renderDrawing();
+    for (const fn of renderHooks) {
+      try { fn(result); } catch (err) { console.error(err); }
+    }
+  }
+
+  function renderDrawing(){
     updateDocTitle();
 
     // Show/hide the field groups that only make sense when their own
@@ -172,7 +186,7 @@
     updateThicknessBadge(p.thickness);
     updateUnderframeWidthInfo(p);
     updateShapeInfo(p);
-    if (p.W <= 0 || p.H <= 0) return;
+    if (p.W <= 0 || p.H <= 0) return { p, entries: null };
 
     // Refresh every element's own placeholder numbers to match the
     // params just read (an element's default can depend on another
@@ -198,6 +212,7 @@
     const svgMinY = p.H - maxY, vbH = maxY - minY;
     svg.setAttribute('viewBox', `${vbX} ${svgMinY} ${vbW} ${vbH}`);
     svg.innerHTML = svgMarkup + gcodeOverlay(entries, p);
+    return { p, entries };
   }
 
   // Optional G-code preview: toolpath overlay on the drawing plus a small
@@ -321,7 +336,7 @@
   }
 
   Object.assign(UI, {
-    inputs, sanitizeFilename, readParams, render, debouncedRender,
+    inputs, sanitizeFilename, readParams, render, debouncedRender, onRender,
     runExport, openExportMenu, closeExportMenu, toggleExportMenu,
   });
 })();
