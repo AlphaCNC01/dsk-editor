@@ -1,0 +1,8 @@
+# Line endings: every text file is LF, in the repository and in the working
+# copy, whatever core.autocrlf the machine has. Windows editors and the
+# browser read LF fine; mixed endings made whole files show as rewritten.
+* text=auto eol=lf
+
+# The shop's reference programs (NCStudio's own CRLF files): byte for byte.
+*.nc -text
+*.tap -text
