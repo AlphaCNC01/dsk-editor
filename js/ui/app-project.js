@@ -18,7 +18,8 @@
   const PROJECT_FILE_VERSION = 2;
   const SIMPLE_INPUT_IDS = [
     'orderNumber', 'rectW', 'rectH', 'rectThickness', 'rTop', 'rBottom', 'rNotch',
-    'notchOn', 'notchH', 'notchBottom', 'notchTop',
+    'tabletopShape', 'notchH', 'notchBottom', 'notchTop',
+    'cornerSide', 'cornerW', 'cornerD',
     'underframeType', 'underframeInsetH', 'underframeInsetV',
     'dimensionsOn', 'woodTint',
     'frameArticle', 'orderExtras', 'orderComment',
@@ -33,6 +34,9 @@
       const input = el(id);
       values[id] = input.type === 'checkbox' ? input.checked : input.value;
     }
+    // Still written for editors from before the shape select (they only
+    // know ergo or not); applyProjectData reads it from such files.
+    values.notchOn = values.tabletopShape === 'ergo';
     return {
       fileType: 'tabletop-layout-project',
       version: PROJECT_FILE_VERSION,
@@ -64,6 +68,11 @@
     if (!data || data.fileType !== 'tabletop-layout-project' || !data.values) {
       throw new Error('Файл не похож на проект столешницы.');
     }
+    // Files from before the shape select only say ergo or not (notchOn);
+    // a corner tabletop always has tabletopShape.
+    const values = { ...data.values };
+    if (!('tabletopShape' in values)) values.tabletopShape = values.notchOn === false ? 'rect' : 'ergo';
+    data = { ...data, values };
     for (const id of SIMPLE_INPUT_IDS) {
       if (!(id in data.values)) {
         if (id in ORDER_FIELD_BLANKS) el(id).value = ORDER_FIELD_BLANKS[id];

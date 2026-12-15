@@ -44,6 +44,27 @@ function allTSlotEntryPoints(p){
     .filter(Boolean);
 }
 
+// Corner tabletop (shape 'corner', as in the deskos.ru configurator): a
+// rectangle w x d cut out of the front edge (y = 0) at the right or left
+// end, leaving an L. p.cornerCut = { side, w, d } (see readParams in
+// app-render.js). Returns the cut with its x range, or null when the
+// tabletop isn't corner or the cut doesn't fit (then it is drawn as a plain
+// rectangle, as the configurator does).
+function tabletopCornerCut(p){
+  const c = p && p.cornerCut;
+  if (!c || !(c.w > 0) || !(c.d > 0) || !(c.w < p.W) || !(c.d < p.H)) return null;
+  const right = c.side !== 'left';
+  return { side: right ? 'right' : 'left', w: c.w, d: c.d, x0: right ? p.W - c.w : 0, x1: right ? p.W : c.w };
+}
+
+// Where the front edge is at a given x: 0, or the cut's depth over a
+// corner cut. Parts that sit on the front edge (pults, end USB chargers,
+// hubs, ...) default to it.
+function tabletopFrontY(p, x){
+  const cut = tabletopCornerCut(p);
+  return cut && x > cut.x0 && x < cut.x1 ? cut.d : 0;
+}
+
 // ============================================================================
 // Element: Tabletop outline (rectangle + optional bottom trapezoid notch +
 // optional top notch).
@@ -91,9 +112,9 @@ Elements.register((() => {
   // ------------------------------------------------------------------
   // The tabletop is a BASE SHAPE minus a list of CUTOUTS.
   //
-  //   base shape — today always the rectangle W x H with its own corner
-  //                radii (rBottom at the bottom, rTop at the top); more
-  //                shapes can be added here later.
+  //   base shape — the rectangle W x H with its own corner radii (rBottom
+  //                at the bottom, rTop at the top), or the corner
+  //                tabletop's L (see tabletopCornerCut above).
   //   cutouts    — each is a polygon of {pt, r} corners whose "mouth"
   //                vertices lie exactly ON the base shape's edge: the
   //                bottom trapezoid notch, and every top notch (T-slot or
@@ -108,7 +129,20 @@ Elements.register((() => {
   // now simply merge instead of producing a self-intersecting contour.
   // ------------------------------------------------------------------
   function baseShapeCorners(p){
-    const { W, H, rTop, rBottom } = p;
+    const { W, H, rTop, rBottom, rNotch } = p;
+    // Corner tabletop: an L. Every convex front corner takes rBottom, the
+    // inner one rNotch — the same corners and radii as the configurator.
+    const cut = tabletopCornerCut(p);
+    if (cut && cut.side === 'right') return [
+      { pt: [0, 0], r: rBottom }, { pt: [cut.x0, 0], r: rBottom },
+      { pt: [cut.x0, cut.d], r: rNotch }, { pt: [W, cut.d], r: rBottom },
+      { pt: [W, H], r: rTop },    { pt: [0, H], r: rTop },
+    ];
+    if (cut) return [
+      { pt: [0, cut.d], r: rBottom }, { pt: [cut.x1, cut.d], r: rNotch },
+      { pt: [cut.x1, 0], r: rBottom }, { pt: [W, 0], r: rBottom },
+      { pt: [W, H], r: rTop },    { pt: [0, H], r: rTop },
+    ];
     return [
       { pt: [0, 0], r: rBottom }, { pt: [W, 0], r: rBottom },
       { pt: [W, H], r: rTop },    { pt: [0, H], r: rTop },
@@ -119,7 +153,7 @@ Elements.register((() => {
   function cutoutPolygons(p){
     const { W, H, topNotches, rNotch, notchOn, notchH, notchBottom, notchTop } = p;
     const out = [];
-    if (notchOn && notchH > 0 && notchBottom > 0) {
+    if (notchOn && !tabletopCornerCut(p) && notchH > 0 && notchBottom > 0) {
       const cx = W/2;
       out.push({ corners: [
         { pt: [cx - notchBottom/2, 0], r: rNotch }, { pt: [cx - notchTop/2, notchH], r: rNotch },

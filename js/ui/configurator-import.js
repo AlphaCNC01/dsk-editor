@@ -21,6 +21,9 @@
 // What maps and what doesn't:
 //   L, W, thickness, rTop/rBottom/rNotch, wood      -> same-named form fields
 //   shape 'ergo' + ergoOuter/ergoInner/ergoD         -> ergonomic notch
+//   shape 'corner' + cornerSide/cornerW/cornerD      -> corner tabletop; parts
+//                                                       on the front edge over
+//                                                       the cut sit on its edge
 //   frame* + frameInset                              -> underframe (ERP card:
 //                                                       by the frame product)
 //   underframe                                       -> its pair of pults
@@ -43,9 +46,9 @@
 //   what has no element or no geometry here (PC button,
 //   Alice, unknown frames and hubs, ...)             -> "Нет на чертеже" list
 //                                                       (orderExtras) + warning
-//   shape 'corner', fit.*                            -> NOT supported here;
-//     'corner' aborts the import, fit.* is only the configurator's laptop/monitor
-//     preview and has no counterpart in a drawing).
+//   fit.*                                            -> NOT imported: only
+//     the configurator's laptop/monitor preview, no counterpart in a drawing.
+//   shape 'custom' ("Ваша форма")                    -> rectangle + warning
 //
 // Positions: an element with fx/fy gets them; one without (older "v1"
 // orders carry none) is left to the element's own default placement — the
@@ -111,6 +114,19 @@ const ConfiguratorImport = (() => {
   // The configurator's lightType and ERP's component variant -> our variants.
   const LIGHT_VARIANTS = { rgb: 'rgb', white: 'led', led: 'led' };
 
+  // Corner cut of a 'corner' configurator state, sized as the configurator
+  // sizes it: a blank width is L − 300, a blank depth min(240, W − 600);
+  // both rounded to 10 mm and kept within width 200…L − 300, depth
+  // 100…W − 250.
+  function cornerCut(c){
+    const round10 = (v) => Math.round(v / 10) * 10;
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+    const w = clamp(round10(num(c.cornerW, c.L - 300)), 200, Math.max(200, c.L - 300));
+    const d = clamp(round10(num(c.cornerD, Math.min(240, c.W - 600))), 100, Math.max(100, c.W - 250));
+    const side = c.cornerSide === 'right' ? 'right' : 'left';
+    return { side, w, d, x0: side === 'right' ? c.L - w : 0, x1: side === 'right' ? c.L : w };
+  }
+
   function isConfigurator(obj){
     return !!obj && typeof obj === 'object' && typeof obj.shape === 'string'
       && Number.isFinite(obj.L) && Number.isFinite(obj.W);
@@ -163,10 +179,7 @@ const ConfiguratorImport = (() => {
   function convert(c, erp = null){
     const warnings = [];
     const defaulted = []; // element names placed by default (no fx/fy)
-    if (c.shape === 'corner') {
-      throw new Error('Угловая столешница (shape: "corner") в редакторе не поддерживается.');
-    }
-    if (c.shape !== 'ergo' && c.shape !== 'rect') {
+    if (c.shape !== 'ergo' && c.shape !== 'rect' && c.shape !== 'corner') {
       warnings.push(`Неизвестная форма «${c.shape}» — импортирована как прямоугольная.`);
     }
 
@@ -190,11 +203,12 @@ const ConfiguratorImport = (() => {
     }
 
     const ergo = c.shape === 'ergo';
+    const cut = c.shape === 'corner' ? cornerCut(c) : null;
     const values = {
       rectW: L,
       rectH: W,
       rectThickness: String(thickness),
-      notchOn: ergo,
+      tabletopShape: cut ? 'corner' : ergo ? 'ergo' : 'rect',
       underframeType,
       underframeInsetH: num(c.frameInset, 50),
       frameArticle: (frame && frame.product && frame.product.article) || '',
@@ -207,6 +221,11 @@ const ConfiguratorImport = (() => {
       values.notchBottom = num(c.ergoOuter, ERGO_DEFAULTS.outer);
       values.notchTop = num(c.ergoInner, ERGO_DEFAULTS.inner);
       values.notchH = num(c.ergoD, ERGO_DEFAULTS.depth);
+    }
+    if (cut) {
+      values.cornerSide = cut.side;
+      values.cornerW = cut.w;
+      values.cornerD = cut.d;
     }
     if (TINTS.includes(c.wood)) values.woodTint = c.wood;
     else if (c.wood) warnings.push(`Оттенок «${c.wood}» неизвестен — цвет отделки не изменён.`);
@@ -240,11 +259,14 @@ const ConfiguratorImport = (() => {
         insetY: Math.round(p.fy * W),
       };
     };
-    // Front-edge parts (end USB charger, USB-C hub): only fx matters.
+    // Front-edge parts (end USB charger, USB-C hub): only fx matters. Over
+    // a corner cut the front edge is the cut's own edge.
+    const frontY = (x) => cut && x > cut.x0 && x < cut.x1 ? cut.d : 0;
     const placeFront = (p, label, extra = {}) => {
       p = p || {};
       if (!has(p.fx)) { defaulted.push(label); return { ...extra }; }
-      return { ...extra, anchor: 'bottomLeft', insetX: Math.round(p.fx * L), insetY: 0 };
+      const x = Math.round(p.fx * L);
+      return { ...extra, anchor: 'bottomLeft', insetX: x, insetY: frontY(x) };
     };
 
     // The site's "hook" ("подвес" on its drawing) is the HOOK 60 cm power-strip

@@ -14,8 +14,9 @@
     orderNumber: el('orderNumber'),
     rectW: el('rectW'), rectH: el('rectH'), rectThickness: el('rectThickness'),
     rTop: el('rTop'), rBottom: el('rBottom'), rNotch: el('rNotch'),
-    notchOn: el('notchOn'),
+    tabletopShape: el('tabletopShape'),
     notchH: el('notchH'), notchBottom: el('notchBottom'), notchTop: el('notchTop'),
+    cornerSide: el('cornerSide'), cornerW: el('cornerW'), cornerD: el('cornerD'),
     underframeType: el('underframeType'),
     underframeInsetH: el('underframeInsetH'), underframeInsetV: el('underframeInsetV'),
     dimensionsOn: el('dimensionsOn'),
@@ -24,6 +25,9 @@
   };
   const gcodeInfo = el('gcodeInfo');
   const notchFieldsWrap = el('notchFields');
+  const cornerFieldsWrap = el('cornerFields');
+  const rNotchField = el('rNotchField');
+  const shapeInfo = el('shapeInfo');
   const underframeFieldsWrap = el('underframeFields');
   const thicknessBadge = el('thicknessBadge');
   const svg = el('stage');
@@ -50,7 +54,8 @@
       rTop: parseFloat(inputs.rTop.value) || 0,
       rBottom: parseFloat(inputs.rBottom.value) || 0,
       rNotch: parseFloat(inputs.rNotch.value) || 0,
-      notchOn: inputs.notchOn.checked,
+      tabletopShape: inputs.tabletopShape.value,
+      notchOn: inputs.tabletopShape.value === 'ergo',
       notchH: parseFloat(inputs.notchH.value) || 0,
       notchBottom: parseFloat(inputs.notchBottom.value) || 0,
       notchTop: parseFloat(inputs.notchTop.value) || 0,
@@ -59,6 +64,15 @@
       underframeInsetV: parseFloat(inputs.underframeInsetV.value) || 0,
       dimensionsOn: inputs.dimensionsOn.checked,
     };
+    // Corner tabletop: { side, w, d } — the rectangle cut out of the front
+    // edge (see tabletopCornerCut in js/elements/logic/tabletop.js, which
+    // also drops one that doesn't fit). Same field the deskos.ru
+    // configurator's own export carries.
+    p.cornerCut = p.tabletopShape === 'corner' ? {
+      side: inputs.cornerSide.value === 'left' ? 'left' : 'right',
+      w: parseFloat(inputs.cornerW.value) || 0,
+      d: parseFloat(inputs.cornerD.value) || 0,
+    } : null;
 
     // Now that `p` has every plain param, resolve each element's own
     // instances against it — this is what turns a function-valued
@@ -129,16 +143,35 @@
     }
   }
 
+  // Under the shape fields: which radius goes where on a corner tabletop,
+  // or why its cut isn't drawn.
+  function updateShapeInfo(p){
+    let text = '';
+    if (p.tabletopShape === 'corner') {
+      text = tabletopCornerCut(p)
+        ? 'Внутренний угол — «Скругление углов выреза», остальные передние углы — «Скругление низ». Подстолье стоит по центру узкой части.'
+        : `Вырез не помещается: ширина должна быть меньше ${p.W} мм, глубина — меньше ${p.H} мм.`;
+    }
+    shapeInfo.textContent = text;
+    shapeInfo.hidden = !text;
+    shapeInfo.classList.toggle('underframe-warning', p.tabletopShape === 'corner' && !tabletopCornerCut(p));
+  }
+
   function render(){
     updateDocTitle();
 
     // Show/hide the field groups that only make sense when their own
-    // toggle is on (the ergo notch, the underframe).
-    notchFieldsWrap.classList.toggle('disabled', !inputs.notchOn.checked);
+    // toggle is on (the shape's own fields, the underframe).
+    const shape = inputs.tabletopShape.value;
+    notchFieldsWrap.style.display = shape === 'ergo' ? '' : 'none';
+    cornerFieldsWrap.style.display = shape === 'corner' ? '' : 'none';
+    rNotchField.style.display = shape === 'rect' ? 'none' : '';
     underframeFieldsWrap.classList.toggle('disabled', inputs.underframeType.value === 'none');
 
     const p = readParams();
     updateThicknessBadge(p.thickness);
+    updateUnderframeWidthInfo(p);
+    updateShapeInfo(p);
     if (p.W <= 0 || p.H <= 0) return;
 
     // Refresh every element's own placeholder numbers to match the

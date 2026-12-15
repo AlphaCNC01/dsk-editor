@@ -35,6 +35,22 @@
   // charger — a completely different one-axis shape) lives in each
   // manager below.
 
+  // Default insetY of a part that sits on the front edge (pults, end USB
+  // chargers, hubs, ...): where that edge is at the part's x — 0, or the
+  // cut's depth over a corner tabletop's cut (tabletopFrontY in
+  // tabletop.js) — plus `extra`. insetX is the instance's own or its
+  // default. Anchors on the back edge or the sides just get `extra`.
+  function frontInsetY(insetXDefault, extra = 0){
+    return (inst, p) => {
+      const anchor = inst.anchor || 'bottomRight';
+      if (!/^bottom/.test(anchor)) return extra;
+      const insetX = inst.insetX != null ? inst.insetX
+        : (typeof insetXDefault === 'function' ? insetXDefault(inst, p) : insetXDefault);
+      const { x } = Elements.resolveInset(anchor, insetX, 0, { minX: 0, minY: 0, maxX: p.W, maxY: p.H });
+      return tabletopFrontY(p, x) + extra;
+    };
+  }
+
   // ---------- Element managers ----------
   // No static HTML for any of these sections (see UI.ensureElementSection,
   // called internally by UI.createEmbeddableManager). Their panel order is
@@ -99,13 +115,14 @@
     return mgr;
   })();
 
+  const pultInsetX = (inst, p) => (p.underframeInsetH || 0) + (inst.type === 'embeddedUsb' ? 120 : 110);
   const pultMgr = UI.createEmbeddableManager({
     key: 'pults', label: 'Пульты управления', addLabel: 'Добавить пульт',
     defaults: {
       type: 'standard',
       anchor: 'bottomRight',
-      insetX: (inst, p) => (p.underframeInsetH || 0) + (inst.type === 'embeddedUsb' ? 120 : 110),
-      insetY: 0
+      insetX: pultInsetX,
+      insetY: frontInsetY(pultInsetX)
     },
     // Only the embeddedUsb variant has a USB module cutout to route a
     // channel from (see the pult element's own cableNode, defined only on
@@ -137,14 +154,14 @@
   });
 
   // Pull-out stand: same treatment as the tray — default anchor is the
-  // bottom edge, where insetY is the inward distance from the bottom
-  // (auto-adjusted for the ergo-notch in the element itself.
+  // bottom edge, where insetY is the inward distance from the bottom: the
+  // ergo notch's depth with one, or the front edge where the stand is.
   const pulloutMgr = UI.createEmbeddableManager({
     key: 'pullouts', label: 'Выдвижные подставки', addLabel: 'Добавить подставку',
     defaults: {
 	  anchor: 'bottom',
 	  insetX: 0,
-	  insetY: (inst, p) => (p.notchOn ? p.notchH : 0), },
+	  insetY: (inst, p) => (p.notchOn ? p.notchH : frontInsetY(0)(inst, p)), },
     dimensionsDefault: false
   });
 
@@ -156,12 +173,13 @@
   // buildContours), same "blank = follow the underframe" pattern as the
   // pult's insets — the placeholder shows the live computed default and
   // the field is only filled in once the user actually overrides it.
+  const endPartInsetX = (inst, p) => (p.underframeInsetH || 0) + 220;
   const usbChargerMgr = UI.createEmbeddableManager({
     key: 'usbChargers', label: 'Торцевые USB-зарядки', addLabel: 'Добавить USB-зарядку',
     defaults: {
       anchor: 'bottomRight',
-      insetX: (inst, p) => (p.underframeInsetH || 0) + 220,
-      insetY: 0
+      insetX: endPartInsetX,
+      insetY: frontInsetY(endPartInsetX)
     },
     cableTargetLabel: 'Кабель-канал'
   });
@@ -172,8 +190,8 @@
     key: 'usbHubs', label: 'USB-C хабы', addLabel: 'Добавить USB-C хаб',
     defaults: {
       anchor: 'bottomRight',
-      insetX: (inst, p) => (p.underframeInsetH || 0) + 220,
-      insetY: 0
+      insetX: endPartInsetX,
+      insetY: frontInsetY(endPartInsetX)
     },
     cableTargetLabel: 'Кабель-канал'
   });
@@ -198,12 +216,13 @@
       .filter(b => b.minX <= 1 && b.maxY - b.minY >= 0.6 * (all.maxY - all.minY));
     return rails.length ? Math.max(...rails.map(b => b.maxX)) : 0;
   }
+  const pcHolderInsetX = (inst, p) => Math.round((p.underframeInsetH || 0) + underframeRailWidth(p.underframeType) + RAIL_GAP);
   const pcHolderMgr = UI.createEmbeddableManager({
     key: 'pcHolders', label: 'Подвесы для ПК', addLabel: 'Добавить подвес',
     defaults: {
       anchor: 'bottomRight',
-      insetX: (inst, p) => Math.round((p.underframeInsetH || 0) + underframeRailWidth(p.underframeType) + RAIL_GAP),
-      insetY: 50
+      insetX: pcHolderInsetX,
+      insetY: frontInsetY(pcHolderInsetX, 50)
     }
   });
 
@@ -227,7 +246,7 @@
           p.underframeType === "60" ? p.underframeInsetH + 320 :
           p.underframeType === "70" ? p.underframeInsetH + 350 :
           400,
-        insetY: (inst, p) => p.underframeInsetV,
+        insetY: (inst, p) => p.underframeInsetV + underframeBaseY(p) / 2,
       },
       small: {
         anchor: 'top',

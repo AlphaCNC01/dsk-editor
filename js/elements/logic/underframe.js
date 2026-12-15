@@ -14,6 +14,15 @@
 // Not an embeddable list (there is one underframe per tabletop, chosen in
 // the static "Подстолье" fieldset), hence no paramsKey on its data.
 // ============================================================================
+// Bottom of the strip the underframe is centred in: 0, or the corner cut's
+// depth on a corner tabletop (see tabletopCornerCut in tabletop.js). The
+// frame's centre line is then (underframeBaseY + H) / 2 + underframeInsetV;
+// the big cable pocket follows it (element-managers.js).
+function underframeBaseY(p){
+  const cut = typeof tabletopCornerCut === 'function' ? tabletopCornerCut(p) : null;
+  return cut ? cut.d : 0;
+}
+
 Elements.register((() => {
   const variants = () => Elements.def('underframe').variants;
 
@@ -28,7 +37,9 @@ Elements.register((() => {
     if (!p.underframeType || p.underframeType === 'none') return [];
     const data = variants()[p.underframeType];
     if (!data) return [];
-    const bounds = { minX: 0, minY: 0, maxX: p.W, maxY: p.H };
+    // On a corner tabletop the frame stands in the shallow part, behind
+    // the cut (as in the configurator): its centre line is that part's.
+    const bounds = { minX: 0, minY: underframeBaseY(p), maxX: p.W, maxY: p.H };
     const leftPos = Elements.resolveInset('left', p.underframeInsetH || 0, p.underframeInsetV || 0, bounds);
     const rightPos = Elements.resolveInset('right', p.underframeInsetH || 0, p.underframeInsetV || 0, bounds);
     return [

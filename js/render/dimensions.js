@@ -425,6 +425,17 @@ const Dimensions = (() => {
       addInner(request('v', nBR, nTR, { pref: nBR.x + 15, noExt: [true, false] }));
     }
 
+    // Corner cut: its width along the front edge and its depth on the side
+    // it opens to, both outside the tabletop.
+    const cut = tabletopCornerCut(params);
+    if (cut) {
+      const right = cut.side === 'right';
+      const legCorner = { x: right ? cut.x0 : cut.x1, y: 0 };
+      const sideCorner = { x: right ? W : 0, y: cut.d };
+      addOuter(request('h', legCorner, sideCorner, { side: 'bottom' }));
+      addOuter(request('v', legCorner, sideCorner, { side: right ? 'right' : 'left' }));
+    }
+
     // Top notches: width, and the shift from center when there is one.
     for (const notch of (params.topNotches || [])) {
       if (!(notch.width > 0) || notch.dimensionsOn === false) continue;
@@ -469,15 +480,20 @@ const Dimensions = (() => {
         const on = (v, lo, hi) => Math.abs(v - lo) < 0.5 || Math.abs(v - hi) < 0.5;
         const slideX = box && on(center.x, box.minX, box.maxX) ? [null, [box.minY, box.maxY]] : null;
         const slideY = box && on(center.y, box.minY, box.maxY) ? [null, [box.minX, box.maxX]] : null;
+        // On a corner tabletop a part anchored to the front is measured
+        // from the front edge where it is (the cut's edge over the cut),
+        // and one sitting on that edge counts as being on the edge.
+        const frontY = /^bottom/.test(instance.anchor) ? tabletopFrontY(params, center.x) : 0;
+        const onFront = frontY > 0 && Math.abs(center.y - frontY) < 0.5;
         if (instance.insetX) {
           const p1 = { x: anchorPt.x, y: center.y };
-          if (onBoundary(center.y, H)) addOuter(request('h', p1, center, { owner: instance, side: Math.abs(center.y) < 0.5 ? 'bottom' : 'top' }));
+          if (onFront || onBoundary(center.y, H)) addOuter(request('h', p1, center, { owner: instance, side: onFront || Math.abs(center.y) < 0.5 ? 'bottom' : 'top' }));
           else addInner(request('h', p1, center, { owner: instance, pref: center.y, noExt: [onBoundary(p1.x, W), false], slide: slideX }));
         }
-        if (instance.insetY) {
-          const p1 = { x: center.x, y: anchorPt.y };
+        if (instance.insetY && !onFront) {
+          const p1 = { x: center.x, y: frontY || anchorPt.y };
           if (onBoundary(center.x, W)) addOuter(request('v', p1, center, { owner: instance, side: Math.abs(center.x) < 0.5 ? 'left' : 'right' }));
-          else addInner(request('v', p1, center, { owner: instance, pref: center.x, noExt: [onBoundary(p1.y, H), false], slide: slideY }));
+          else addInner(request('v', p1, center, { owner: instance, pref: center.x, noExt: [frontY > 0 || onBoundary(p1.y, H), false], slide: slideY }));
         }
       }
     }
@@ -516,7 +532,7 @@ const Dimensions = (() => {
       if (data) {
         const insetH = params.underframeInsetH;
         const insetV = params.underframeInsetV || 0;
-        const centeredTopY = H / 2 + data.height / 2;
+        const centeredTopY = (underframeBaseY(params) + H) / 2 + data.height / 2;
         const actualTopY = centeredTopY + insetV;
         if (insetH) addInner(request('h', { x: 0, y: actualTopY }, { x: insetH, y: actualTopY }, { pref: actualTopY + 15, noExt: [true, false] }));
         if (insetV) addOuter(request('v', { x: 0, y: centeredTopY }, { x: 0, y: actualTopY }, { side: 'left' }));
@@ -524,8 +540,10 @@ const Dimensions = (() => {
     }
 
     // Overall width (below) and height (left): always the outermost row.
-    overall.push(request('h', { x: 0, y: 0 }, { x: W, y: 0 }, { side: 'bottom', outermost: true }));
-    overall.push(request('v', { x: 0, y: 0 }, { x: 0, y: H }, { side: 'left', outermost: true }));
+    // On a corner tabletop from the real corners, not from the cut's air.
+    const leftCut = cut && cut.side === 'left', rightCut = cut && cut.side === 'right';
+    overall.push(request('h', { x: 0, y: leftCut ? cut.d : 0 }, { x: W, y: rightCut ? cut.d : 0 }, { side: 'bottom', outermost: true }));
+    overall.push(request('v', { x: leftCut ? cut.x1 : 0, y: 0 }, { x: 0, y: H }, { side: 'left', outermost: true }));
 
     // ---- placement -------------------------------------------------------
     const occ = { texts: [], lines: [], dims: [], footprints };
