@@ -75,6 +75,7 @@ const PRECACHE = [
   "js/ui/app-projects-folder.js",
   "js/ui/app-project.js",
   "js/ui/app-render.js",
+  "js/ui/app-select.js",
   "js/ui/app-checks.js",
   "js/ui/app-state.js",
   "js/ui/configurator-import.js",

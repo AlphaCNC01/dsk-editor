@@ -121,6 +121,20 @@
   #issuesList .issue-error{ border-left-color:#e05a5a; }
   #issuesList .issue:hover{ background:var(--panel); }
 
+  /* Click an element to go to its settings (js/ui/app-select.js) */
+  #preview.over-element svg#stage{ cursor:pointer; }
+  /* Going to an element's settings: its row (or section) lights up for a
+     moment in the section's own hue (--hue, see fieldset[data-section]
+     below) and fades back while the panel scrolls to it. */
+  .instance-row.flash, fieldset.flash{ animation:section-flash 1s ease-out; }
+  @keyframes section-flash{
+    0%, 50%{
+      background-color:hsl(var(--hue, 30) 45% 28%);
+      border-color:hsl(var(--hue, 30) 60% 62%);
+      box-shadow:0 0 14px hsl(var(--hue, 30) 60% 50% / .45);
+    }
+  }
+
   /* Zoom controls: a small pill of icon buttons pinned to the bottom-right
      of the preview pane, kept visually consistent with .btn-icon
      elsewhere. zoomResetBtn doubles as the live percentage readout — its
