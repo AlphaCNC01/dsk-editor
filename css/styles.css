@@ -82,6 +82,45 @@
   }
   #thicknessBadge b{ color:var(--ink); font-weight:600; }
 
+  /* Layout checks (js/ui/app-checks.js): a quiet "⚠ N" in the bottom-left
+     corner, only when something was found; a click opens the list. */
+  #issuesBadge{
+    position:absolute;
+    bottom:16px; left:20px;
+    font-family:var(--mono);
+    font-size:12px;
+    line-height:1;
+    color:#e0a33a;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:7px 10px;
+    z-index:5;
+    cursor:pointer;
+    opacity:.85;
+  }
+  #issuesBadge:hover{ opacity:1; }
+  #issuesBadge.has-errors{ color:#e05a5a; }
+  #issuesBadge[hidden], #issuesList[hidden]{ display:none; }
+  #issuesList{
+    position:absolute;
+    bottom:52px; left:20px;
+    max-width:min(460px, calc(100% - 40px));
+    max-height:40%;
+    overflow:auto;
+    font-size:12px;
+    line-height:1.4;
+    color:var(--ink);
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:6px;
+    z-index:6;
+  }
+  #issuesList .issue{ padding:5px 8px; border-radius:4px; cursor:pointer; border-left:2px solid #e0a33a; margin:2px 0; }
+  #issuesList .issue-error{ border-left-color:#e05a5a; }
+  #issuesList .issue:hover{ background:var(--panel); }
+
   /* Zoom controls: a small pill of icon buttons pinned to the bottom-right
      of the preview pane, kept visually consistent with .btn-icon
      elsewhere. zoomResetBtn doubles as the live percentage readout — its

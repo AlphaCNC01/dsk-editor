@@ -503,5 +503,12 @@ const ConfiguratorImport = (() => {
     throw new Error('Файл не похож ни на проект столешницы, ни на экспорт конфигуратора, ни на заказ из ERP.');
   }
 
-  return { parseText, convert, convertErpOrder, isConfigurator, isErpOrder };
+  // Our underframe for an ERP frame article or product name ('RH60-BK' ->
+  // 'Rival-Home'), null if unknown. Also used by the layout checks.
+  function underframeForArticle(name){
+    const hit = UNDERFRAME_BY_ARTICLE.find(([re]) => re.test(String(name || '')));
+    return hit ? hit[1] : null;
+  }
+
+  return { parseText, convert, convertErpOrder, isConfigurator, isErpOrder, underframeForArticle };
 })();

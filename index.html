@@ -19,6 +19,9 @@
   <div id="preview">
     <svg id="stage" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"></svg>
     <div id="thicknessBadge" hidden></div>
+    <!-- Number of problems the layout checks found (js/ui/app-checks.js) -->
+    <button type="button" id="issuesBadge" hidden></button>
+    <div id="issuesList" hidden></div>
     <div id="zoomControls">
       <button type="button" id="zoomOutBtn" class="zoom-btn" title="Уменьшить" aria-label="Уменьшить">−</button>
       <button type="button" id="zoomResetBtn" class="zoom-btn zoom-percent" title="Сбросить масштаб">100%</button>
@@ -269,6 +272,8 @@
 <!-- Element logic that reads the data files above -->
 <script defer src="js/elements/logic/underframe.js"></script>
 <script defer src="js/elements/logic/cable-channels.js"></script>
+<!-- Layout checks (the badge in the preview's corner, tools/check-project.js) -->
+<script defer src="js/core/validate.js"></script>
 <!-- Render and export -->
 <script defer src="js/render/dimensions.js"></script>
 <script defer src="js/render/svg.js"></script>
@@ -293,6 +298,7 @@
 <script defer src="js/ui/configurator-import.js"></script>
 <script defer src="js/ui/app-project.js"></script>
 <script defer src="js/ui/app-projects-folder.js"></script>
+<script defer src="js/ui/app-checks.js"></script>
 <script defer src="js/ui/app-state.js"></script>
 
 <script>

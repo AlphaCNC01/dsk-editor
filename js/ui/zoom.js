@@ -127,7 +127,7 @@
   }
 
   preview.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('#zoomControls, #thicknessBadge')) return; // let buttons behave normally
+    if (e.target.closest('#zoomControls, #thicknessBadge, #issuesBadge, #issuesList')) return; // let buttons behave normally
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { preview.setPointerCapture(e.pointerId); } catch (_) {}

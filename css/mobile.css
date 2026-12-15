@@ -85,6 +85,8 @@
   .zoom-percent{ min-width:64px; font-size:12px; }
   #zoomControls{ bottom:10px; right:10px; }
   #thicknessBadge{ top:10px; left:10px; padding:6px 10px; font-size:11px; }
+  #issuesBadge{ bottom:10px; left:10px; padding:6px 9px; font-size:11px; }
+  #issuesList{ bottom:44px; left:10px; max-width:calc(100% - 20px); }
 }
 /* hover "sticks" after a tap — reset it on devices without hover */
 @media (hover:none){
