@@ -397,5 +397,6 @@
   restoreFolder().then(updateIndicator);
 
   UI.setProjectLink = setProjectLink;
+  UI.updateSaveIndicator = scheduleIndicator; // after a change not made in the form (undo)
   UI.getProjectLink = () => link && { ...link };
 })();

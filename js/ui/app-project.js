@@ -64,7 +64,8 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function applyProjectData(data){
+  // opts.keepView: leave zoom/pan as they are (undo/redo of the same project).
+  function applyProjectData(data, opts = {}){
     if (!data || data.fileType !== 'tabletop-layout-project' || !data.values) {
       throw new Error('Файл не похож на проект столешницы.');
     }
@@ -114,7 +115,7 @@
     UI.render();
     // A loaded project is a new drawing — any zoom/pan left over from
     // whatever was on screen before shouldn't carry over onto it.
-    if (UI.resetZoom) UI.resetZoom();
+    if (UI.resetZoom && !opts.keepView) UI.resetZoom();
   }
 
   // An ERP order with several tables: one project holds one table, so ask
@@ -139,7 +140,7 @@
         const parsed = ConfiguratorImport.parseText(reader.result, { pickTable });
         if (!parsed) return; // cancelled
         const { data, warnings } = parsed;
-        applyProjectData(data);
+        UI.applyProjectData(data);
         // A file picked or dropped by hand isn't tied to the projects
         // folder: "Сохранить" will write it to <order>/<order>.json there,
         // asking first if that file already exists (app-projects-folder.js).
