@@ -37,7 +37,8 @@ Pipeline: `entries → (profile) → machine shapes → offset → moves (entrie
 
 ## Cutters and cutting data
 
-- Cutter choice: shallow cuts — ⌀4, deep cuts — ⌀8 (flute length by board thickness). Values are in `gcode-profile.js`.
+- Cutter choice: shallow cuts — ⌀4, deep cuts — ⌀8 (flute length by board thickness). Values are in `gcode-profile.js`. A layer may name its cutter instead (`machining.tool`, e.g. `'4x22'` for the USB-C hub pocket, narrower than ⌀8); a cut deeper than the cutter's flute gives a warning.
+- A pocket that deepens a shallower one (`machining.startDepth`, the USB-C hub's 17 / 19 inside its 15.5) starts its passes from that floor instead of the face; its higher `order` makes it come after.
 - Cutting data depends on diameter, not length: ⌀4 — S24000, cut F6000, engraving F3000; ⌀8 — S18000, F4000.
 - Engraving is chosen by the layer's semantic type (`ENGRAVING`), not by depth.
 
@@ -50,11 +51,12 @@ Pipeline: `entries → (profile) → machine shapes → offset → moves (entrie
 - **Entry** (the layer's `machining.entry`): `plunge` — straight down (engraving); `zigzag` — zigzag ramp (OUTLINE, CUTOUT, cable channels); `spiral` — spiral (holes, counterbores, pockets). Spiral: up to 3 mm down per lap, then a flat lap with arcs.
 - **Circular pockets / holes**: the wall first with a helical descent, then a flat G3 circle; inner rings are linked with straight moves without lifting; a narrow core gets a pass through the centre. A counterbore and a hole with a shared centre are cut one after the other, without lifting.
 - **Non-circular pockets**: rings inward until the area runs out; cut from the inside out (wall last); the move between rings stays at depth if the segment doesn't cross the wall, otherwise lift and re-enter.
+- **Sloped channel start** (`millType: 'ramp'`, CNC-only layer CABLE_CHANNEL_RAMP): a source whose `cableNode` has a `depth` (the USB-C hub) gets, besides its channel, a ramp from that depth up to the channel's own over `rampLength` (default: slope 1:5). Entered from inside the source's pocket (2 + 1 mm behind the node, already milled: the layer's `order` 2 puts it after the pockets), passes of at most `depthPerPass` out and back along the channel's two rails, each only as far as there is something left. `rampMoves` in `gcode-toolpath.js`.
 - **T-slot cutout**: layers with `cnc: true` (OUTLINE_CNC, TSLOT_ENTRY, TSLOT_CUT) are seen only by G-code (`Drawing.build(p, true)`); they are not in the preview or in DXF/SVG/PNG. First the outline without the cutout, then the entry (`millType: 'raster'`: a raster with 1 mm step from the air side, then a lap around the contour, in two depth stages) and the base. Entry direction is from the edge the cutout opens onto, or the cutout's `entryAngle`.
 
 ## Machining order
 
-Blind cuts first, then through-cuts by ascending `machining.order` (through-cuts last — once a part is cut free the vacuum no longer holds it). Within a class — nearest neighbour by whole contours (rings of one pocket stay together).
+Blind cuts first, then through-cuts, each by ascending `machining.order` (through-cuts last — once a part is cut free the vacuum no longer holds it). Within a class — nearest neighbour by whole contours (rings of one pocket stay together).
 
 ## Preview and checks
 

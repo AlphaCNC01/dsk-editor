@@ -565,10 +565,19 @@ const Routing = (() => {
   // pre-compute; a single short leg anywhere in the route no longer
   // flattens every other corner in the same path to a point.
   function channelContour(source, target, width){
-    const contour = Geo.groovePolyline(fullPath(source, target, width), width, MAX_CORNER_RADIUS);
-    if (!contourSelfIntersects(contour)) return contour;
-    return Geo.groovePolyline([source, target], width, MAX_CORNER_RADIUS);
+    return channel(source, target, width).contour;
   }
 
-  return { channelContour, contourSelfIntersects };
+  // Same, plus the groove's centerline: { contour, path }.
+  function channel(source, target, width){
+    let pts = fullPath(source, target, width);
+    let contour = Geo.groovePolyline(pts, width, MAX_CORNER_RADIUS);
+    if (contourSelfIntersects(contour)) {
+      pts = [source, target];
+      contour = Geo.groovePolyline(pts, width, MAX_CORNER_RADIUS);
+    }
+    return { contour, path: Geo.grooveCenterline(pts, width, MAX_CORNER_RADIUS) };
+  }
+
+  return { channel, channelContour, contourSelfIntersects };
 })();

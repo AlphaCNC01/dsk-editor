@@ -131,5 +131,5 @@ const GCodeProfile = (() => {
     cornerTime: 0.005,
   };
 
-  return { pickTool, resolveDepth, safeZ, feedFor, MOTION };
+  return { TOOLS, pickTool, resolveDepth, safeZ, feedFor, MOTION };
 })();

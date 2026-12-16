@@ -149,6 +149,6 @@ const GCodeMachine = (() => {
   }
 
   return {
-    toMachineShape, fromMachinePoint, toMachineDirection, machineExtent,
+    toMachineShape, toMachinePoint, fromMachinePoint, toMachineDirection, machineExtent,
   };
 })();

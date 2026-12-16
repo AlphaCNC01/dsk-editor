@@ -31,6 +31,14 @@
 // on a layer that is cut from the underside or through: cutouts, pockets,
 // mounting holes), clear of the tabletop's edge and of each other. This
 // file only collects the sources, targets and obstacles.
+//
+// A source node may start deeper than the channel (`depth` +
+// `depthAnchor` on its cableNode, read like a layer's machining depth: the
+// USB-C hub's cable leaves its pocket at the pocket's floor). Then the
+// channel also gets a CNC-only CABLE_CHANNEL_RAMP entry: from the node the
+// floor rises evenly (RAMP_SLOPE, or the node's own `rampLength`) up to the
+// channel's own depth; the G-code cuts it after the pocket it starts in
+// (see rampMoves in js/export/gcode-toolpath.js).
 // ============================================================================
 Elements.register((() => {
   // Resolves a source's own `cableTarget` string into the list of
@@ -81,7 +89,9 @@ Elements.register((() => {
       if (!targets.length) return; // chosen target no longer exists — skip, don't fall back
       const sourcePt = embeddableLocalToWorld(variant.cableNode, instance, p);
       const sourceDir = embeddableLocalDirToWorld(variant.cableNode.dir, instance, p);
-      requests.push({ source: { x: sourcePt.x, y: sourcePt.y, dir: sourceDir }, targets, width, layer, owner: { key, index }, cableTarget: instance.cableTarget });
+      const n = variant.cableNode;
+      const startDepth = n.depth != null ? { depth: n.depth, depthAnchor: n.depthAnchor || 'bottom', rampLength: n.rampLength } : null;
+      requests.push({ source: { x: sourcePt.x, y: sourcePt.y, dir: sourceDir }, targets, width, layer, owner: { key, index }, cableTarget: instance.cableTarget, startDepth });
     });
   }
 
@@ -119,8 +129,17 @@ Elements.register((() => {
         else if (isObstacleLayer(layer)) obstacles.push(Geo.tessellateContour(contour, 32, true));
       }
     }
-    const contours = ChannelRouter.route(requests, obstacles, outlines);
-    return requests.map((r, i) => contours[i] && { contour: contours[i], layer: r.layer, source: r.owner }).filter(Boolean);
+    const routed = ChannelRouter.route(requests, obstacles, outlines);
+    const out = [];
+    requests.forEach((r, i) => {
+      if (!routed[i]) return;
+      out.push({ contour: routed[i].contour, layer: r.layer, source: r.owner });
+      if (r.startDepth) out.push({
+        contour: routed[i].contour, layer: 'CABLE_CHANNEL_RAMP', source: r.owner,
+        ramp: { path: routed[i].path, width: r.width, start: r.startDepth, channelLayer: r.layer },
+      });
+    });
+    return out;
   }
 
   return { id: 'cableChannels', buildContours, requests: requestsOf };

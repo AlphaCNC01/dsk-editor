@@ -20,6 +20,7 @@
 // The move builders take a `cut`:
 //   { thickness, targetZ, tool, safeZ, feed, entry }
 // thickness = top of the board (Z0 is the table), targetZ = final depth,
+// startZ (optional) = where the first pass starts, if not at the face,
 // tool = cutter from GCodeProfile, entry = 'plunge' | 'zigzag' | 'spiral'.
 // ============================================================================
 const GCodeToolpath = (() => {
@@ -41,6 +42,13 @@ const GCodeToolpath = (() => {
     const total = fromZ - targetZ;
     if (total <= 1e-6) return [];
     return depthSteps(fromZ, targetZ, Math.max(1, Math.ceil(total / tool.depthPerPass)));
+  }
+
+  // Where the first pass starts: the board's face, or the floor of the
+  // shallower pocket this one deepens (cut.startZ, from the layer's
+  // machining.startDepth).
+  function startZOf(cut){
+    return cut.startZ != null && cut.startZ < cut.thickness ? cut.startZ : cut.thickness;
   }
 
   // A pass: { fromZ, toZ, feed, entry, diameter, down } — down: the tool is
@@ -156,8 +164,8 @@ const GCodeToolpath = (() => {
     // Minimum 2 vertices: the absolute floor for "is this a shape at all".
     if (!path.pts || path.pts.length < 2) return [];
     const moves = [{ t: 'rapid', x: path.pts[0].x, y: path.pts[0].y }];
-    let fromZ = cut.thickness;
-    for (const toZ of depthPasses(cut.thickness, cut.targetZ, cut.tool)){
+    let fromZ = startZOf(cut);
+    for (const toZ of depthPasses(fromZ, cut.targetZ, cut.tool)){
       entryPassMoves(moves, path, passFor(cut, fromZ, toZ, false));
       fromZ = toZ;
     }
@@ -177,7 +185,7 @@ const GCodeToolpath = (() => {
     const r0 = path.radii[0];
     const continueZ = link && link.continueZ;
     const linked = continueZ !== undefined;
-    const startZ = linked ? continueZ : cut.thickness;
+    const startZ = linked ? continueZ : startZOf(cut);
     const moves = [linked ? { t: 'line', x: cx + r0, y: cy } : { t: 'rapid', x: cx + r0, y: cy }];
     let fromZ = startZ;
     depthPasses(startZ, cut.targetZ, cut.tool).forEach((toZ, pass) => {
@@ -241,8 +249,8 @@ const GCodeToolpath = (() => {
   function ringGroupMoves(paths, cut){
     const walls = paths.filter(p => p.gen === 0).map(p => p.pts);
     const moves = [{ t: 'rapid', x: paths[0].pts[0].x, y: paths[0].pts[0].y }];
-    let fromZ = cut.thickness, at = null; // at = where the tool is (null: lifted)
-    for (const toZ of depthPasses(cut.thickness, cut.targetZ, cut.tool)){
+    let fromZ = startZOf(cut), at = null; // at = where the tool is (null: lifted)
+    for (const toZ of depthPasses(fromZ, cut.targetZ, cut.tool)){
       paths.forEach((path, k) => {
         const s = path.pts[0];
         if (at && linkInsideWall(at, s, walls)) {
@@ -348,7 +356,71 @@ const GCodeToolpath = (() => {
     return [sp, ...pts.slice(bi + 1), ...pts.slice(0, bi + 1)];
   }
 
+  // ---- Sloped start of a cable channel (CABLE_CHANNEL_RAMP) ---------------
+  // `pts`: the channel's centerline from its source node, machine space.
+  // The floor is at startDepth at the node and rises evenly to endDepth
+  // (the channel's own depth, already cut by the channel itself) over
+  // rampLength, by default RAMP_SLOPE (mm of depth per mm along). The tool
+  // enters RAMP_LEAD_IN behind the node, inside the pocket the channel
+  // starts in (milled to startDepth before: the ramp layer has a higher
+  // `order`), so it goes down in the air. Each pass runs out and back along
+  // the two rails (the channel's width minus the tool, or the centerline
+  // alone when the tool is as wide as the channel), at most
+  // tool.depthPerPass below the previous one, and only as far as there is
+  // something left to cut. Returns null if the tool is wider than the channel.
+  const RAMP_SLOPE = 0.2;
+  function rampMoves(pts, ramp, cut){
+    const { width, startDepth, endDepth } = ramp;
+    const { thickness, tool } = cut;
+    const r = tool.diameter / 2, o = width / 2 - r;
+    if (o < -1e-6 || pts.length < 2) return null;
+    const L = ramp.rampLength > 0 ? ramp.rampLength : (startDepth - endDepth) / RAMP_SLOPE;
+    const floorAt = (s) => s <= 0 ? startDepth : s >= L ? endDepth : startDepth - (startDepth - endDepth) * s / L;
+    const sAtDepth = (d) => (startDepth - d) / (startDepth - endDepth) * L;
+    const lead = r + 1;
+    // centerline with its length coordinate s, the lead-in behind the node
+    const d0x = pts[1].x - pts[0].x, d0y = pts[1].y - pts[0].y, l0 = Math.hypot(d0x, d0y) || 1;
+    const C = [{ x: pts[0].x - d0x / l0 * lead, y: pts[0].y - d0y / l0 * lead, s: -lead }, { x: pts[0].x, y: pts[0].y, s: 0 }];
+    for (let i = 1; i < pts.length; i++) C.push({ x: pts[i].x, y: pts[i].y, s: C[C.length - 1].s + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) });
+    const total = C[C.length - 1].s;
+    const pointAt = (sv) => {
+      for (let i = 1; i < C.length; i++) if (C[i].s >= sv - 1e-9) {
+        const a = C[i - 1], b = C[i], t = (sv - a.s) / ((b.s - a.s) || 1);
+        return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, s: sv };
+      }
+      return C[C.length - 1];
+    };
+    // the centerline up to sEnd, with extra vertices at the given s values
+    const clip = (sEnd, extra) => {
+      const out = C.filter(q => q.s < sEnd - 1e-6);
+      for (const sv of extra) if (sv > -lead + 1e-6 && sv < sEnd - 1e-6 && !out.some(q => Math.abs(q.s - sv) < 1e-6)) out.push(pointAt(sv));
+      out.push(pointAt(sEnd));
+      return out.sort((a, b) => a.s - b.s);
+    };
+    const rail = (line, side) => line.map((q, i) => {
+      const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)];
+      const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
+      return { x: q.x - dy / l * o * side, y: q.y + dx / l * o * side, s: q.s };
+    });
+    const zOf = (d) => Geo.cleanRound(thickness - d, 3);
+    const n = Math.max(1, Math.ceil((startDepth - endDepth) / tool.depthPerPass - 1e-9));
+    const moves = [];
+    let prev = endDepth;
+    for (let k = 1; k <= n; k++){
+      const d = k === n ? startDepth : endDepth + (startDepth - endDepth) * k / n;
+      const sEnd = Math.min(total, sAtDepth(prev));
+      const line = clip(sEnd, [0, sAtDepth(d)]);
+      const loop = o > 1e-6 ? rail(line, 1).concat(rail(line, -1).reverse()) : line.concat(line.slice(0, -1).reverse());
+      if (k === 1) moves.push({ t: 'rapid', x: loop[0].x, y: loop[0].y }, { t: 'rapid', z: thickness + 2 });
+      moves.push({ t: 'line', z: zOf(d), f: cut.feed });
+      for (const q of loop.slice(1).concat([loop[0]])) moves.push({ t: 'line', x: q.x, y: q.y, z: zOf(Math.min(d, floorAt(q.s))) });
+      prev = d;
+    }
+    moves.push({ t: 'rapid', z: cut.safeZ });
+    return moves;
+  }
+
   return {
-    toolpathMoves, ringGroupMoves, rasterPocketMoves,
+    toolpathMoves, ringGroupMoves, rasterPocketMoves, rampMoves,
   };
 })();

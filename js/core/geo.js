@@ -269,44 +269,10 @@ const Geo = (() => {
     return out;
   }
 
-  // Builds a closed "groove" contour (a constant-width channel, capped
-  // with a semicircle at each open end) from an open polyline of {x,y}
-  // centerline points, at a given width — used for cable channels: a
-  // milled slot running along a path from some element's own anchored
-  // point to a cutout/pocket's own anchored point.
-  //
-  // The turn at each interior point is rounded on the CENTERLINE itself
-  // (via filletCorner, same primitive used for a polygon's own corners)
-  // BEFORE the channel's own width is applied — not by rounding the
-  // corners of the two already-offset rails, the way a naive
-  // stroke-a-polyline construction would. That distinction is the whole
-  // point: rounding the offset rails caps the achievable radius at
-  // width/2 (round it any more and the rails would cross), which for a
-  // narrow channel (4-5.5mm) means a radius of only 2-2.75mm — visually
-  // indistinguishable from a sharp corner at any normal zoom level, even
-  // though it IS technically rounded. Rounding the centerline first, at
-  // a much larger radius (up to maxCornerRadius, typically 50mm), and
-  // THEN offsetting that already-curved line by hw on each side gives a
-  // constant-width channel that visibly curves through the turn — the
-  // channel's own width can locally read as slightly wider than nominal
-  // on the outside of a tight turn (a plain per-side offset of a curve
-  // by a constant distance isn't itself a curve of exactly the same
-  // radius, but for these dimensions — a large fillet vs. a narrow
-  // channel — the difference is negligible and never approaches
-  // pinching shut, so it's not worth a more elaborate true-parallel-curve
-  // construction here).
-  //
-  // A rounded centerline segment is either a straight line (bulge 0) or
-  // a circular arc (bulge != 0, from filletCorner) — offsetting a
-  // straight segment by a constant distance gives another straight
-  // segment; offsetting an arc by a constant distance gives a
-  // concentric arc (same center, radius R∓hw depending on which side).
-  // Both cases are handled uniformly below by tracking, for each
-  // centerline vertex, its own arc center/radius when it's part of a
-  // fillet (null when it's a straight corner) and offsetting from that
-  // center rather than by a fixed perpendicular direction when present.
-  function groovePolyline(points, width, maxCornerRadius){
-    const hw = width / 2;
+  // The groove's own centerline, rounded the way groovePolyline rounds it:
+  // {x, y, arc} vertices (arc = {cx, cy, r, ccw} shared by the two ends of
+  // a fillet, null/absent for a straight corner).
+  function roundedCenterline(points, width, maxCornerRadius){
     // Drop points that fall within one full width of the previously kept
     // point — always the true first/last point stay (down to a tiny
     // epsilon, to dedupe exact repeats), but an interior point is merged
@@ -407,6 +373,69 @@ const Geo = (() => {
       rounded.push({ x: tOut[0], y: tOut[1], arc });
     }
     rounded.push(pts[pts.length - 1]);
+    return rounded;
+  }
+
+  // The same centerline as a plain polyline (fillets sampled every ~1 mm),
+  // e.g. for a toolpath that follows the groove's middle.
+  function grooveCenterline(points, width, maxCornerRadius){
+    const rounded = roundedCenterline(points, width, maxCornerRadius);
+    const out = [{ x: rounded[0].x, y: rounded[0].y }];
+    for (let i = 1; i < rounded.length; i++){
+      const a = rounded[i - 1], b = rounded[i];
+      if (a.arc && a.arc === b.arc) {
+        const { cx, cy, r } = a.arc;
+        const a0 = Math.atan2(a.y - cy, a.x - cx);
+        let sweep = Math.atan2(b.y - cy, b.x - cx) - a0;
+        if (a.arc.ccw && sweep < 0) sweep += 2 * Math.PI;
+        if (!a.arc.ccw && sweep > 0) sweep -= 2 * Math.PI;
+        const n = Math.max(2, Math.ceil(Math.abs(sweep) * r));
+        for (let k = 1; k < n; k++) out.push({ x: cx + r * Math.cos(a0 + sweep * k / n), y: cy + r * Math.sin(a0 + sweep * k / n) });
+      }
+      out.push({ x: b.x, y: b.y });
+    }
+    return out;
+  }
+
+  // Builds a closed "groove" contour (a constant-width channel, capped
+  // with a semicircle at each open end) from an open polyline of {x,y}
+  // centerline points, at a given width — used for cable channels: a
+  // milled slot running along a path from some element's own anchored
+  // point to a cutout/pocket's own anchored point.
+  //
+  // The turn at each interior point is rounded on the CENTERLINE itself
+  // (via filletCorner, same primitive used for a polygon's own corners)
+  // BEFORE the channel's own width is applied — not by rounding the
+  // corners of the two already-offset rails, the way a naive
+  // stroke-a-polyline construction would. That distinction is the whole
+  // point: rounding the offset rails caps the achievable radius at
+  // width/2 (round it any more and the rails would cross), which for a
+  // narrow channel (4-5.5mm) means a radius of only 2-2.75mm — visually
+  // indistinguishable from a sharp corner at any normal zoom level, even
+  // though it IS technically rounded. Rounding the centerline first, at
+  // a much larger radius (up to maxCornerRadius, typically 50mm), and
+  // THEN offsetting that already-curved line by hw on each side gives a
+  // constant-width channel that visibly curves through the turn — the
+  // channel's own width can locally read as slightly wider than nominal
+  // on the outside of a tight turn (a plain per-side offset of a curve
+  // by a constant distance isn't itself a curve of exactly the same
+  // radius, but for these dimensions — a large fillet vs. a narrow
+  // channel — the difference is negligible and never approaches
+  // pinching shut, so it's not worth a more elaborate true-parallel-curve
+  // construction here).
+  //
+  // A rounded centerline segment is either a straight line (bulge 0) or
+  // a circular arc (bulge != 0, from filletCorner) — offsetting a
+  // straight segment by a constant distance gives another straight
+  // segment; offsetting an arc by a constant distance gives a
+  // concentric arc (same center, radius R∓hw depending on which side).
+  // Both cases are handled uniformly below by tracking, for each
+  // centerline vertex, its own arc center/radius when it's part of a
+  // fillet (null when it's a straight corner) and offsetting from that
+  // center rather than by a fixed perpendicular direction when present.
+  function groovePolyline(points, width, maxCornerRadius){
+    const hw = width / 2;
+    const rounded = roundedCenterline(points, width, maxCornerRadius);
 
     // Builds one offset rail (side = +1 or -1) as a list of {x,y,bulge}
     // vertices, walking `rounded` in order. A straight vertex offsets by
@@ -516,5 +545,5 @@ const Geo = (() => {
     return t > 1e-6 && t < 1-1e-6 && u > 1e-6 && u < 1-1e-6;
   }
 
-  return { segmentsIntersect, dist, filletCorner, roundedPolygon, bulgeRadius, contourToSvgPath, tessellateContour, cleanRound, translate, signedArea, reverseContour, rotate, mirror, groovePolyline };
+  return { segmentsIntersect, dist, filletCorner, roundedPolygon, bulgeRadius, contourToSvgPath, tessellateContour, cleanRound, translate, signedArea, reverseContour, rotate, mirror, groovePolyline, grooveCenterline };
 })();

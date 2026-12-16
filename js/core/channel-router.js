@@ -407,8 +407,9 @@ const ChannelRouter = (() => {
   // requests: [{ source: {x,y,dir}, targets: [{x,y,dir}, ...], width }]
   // obstacles: closed polygons [{x,y}, ...] (tessellated, world space);
   // outlines: the tabletop's outline polygon(s).
-  // Returns the groove contour per request (same order), null for a
-  // request without targets. The drawing is built several times per
+  // Returns { contour, path } per request (same order): the groove contour
+  // and its centerline from the source on; null for a request without
+  // targets. The drawing is built several times per
   // redraw (preview, dimensions, exports) with the same input, so the last
   // few results are kept.
   const memo = [];
@@ -425,7 +426,7 @@ const ChannelRouter = (() => {
   function routeAll(requests, obstacles, outlines){
     const results = requests.map(() => null);
     if (!requests.length) return results;
-    const fallback = (r) => Routing.channelContour(r.source, nearest(r.source, r.targets), r.width);
+    const fallback = (r) => Routing.channel(r.source, nearest(r.source, r.targets), r.width);
     if (!outlines.length) {
       requests.forEach((r, i) => { if (r.targets.length) results[i] = fallback(r); });
       return results;
@@ -482,15 +483,15 @@ const ChannelRouter = (() => {
 
       const goals = r.targets.map(t => ({ target: t, heading: headingOf({ x: -t.dir.x, y: -t.dir.y }) }));
       const found = search(grid, cost, r.source, goals);
-      let contour = null;
+      let result = null;
       if (found) {
         const pts = mergeShort(polylineOf(r.source, found.goal.target, found.pts), r.width);
-        contour = groove(pts, r.width, grid, edge, obst, chan);
-        if (Routing.contourSelfIntersects(contour)) contour = null;
+        const g = groove(pts, r.width, grid, edge, obst, chan);
+        if (!Routing.contourSelfIntersects(g.contour)) result = g;
       }
-      if (!contour) contour = fallback(r);
-      results[idx] = contour;
-      addPolygons(grid, chan, [Geo.tessellateContour(contour, 32, true)]);
+      if (!result) result = fallback(r);
+      results[idx] = result;
+      addPolygons(grid, chan, [Geo.tessellateContour(result.contour, 32, true)]);
     }
     return results;
   }
@@ -507,6 +508,7 @@ const ChannelRouter = (() => {
   // Rounds the corners of `pts` as much as fits: a corner's radius is
   // halved (down to the channel's width) until its arc stays clear, unless
   // the corner itself isn't clear either (then the arc is no worse).
+  // Returns { contour, path } like route.
   function groove(pts, width, grid, edge, obst, chan){
     const hw = width / 2;
     const ok = (q) =>
@@ -521,7 +523,7 @@ const ChannelRouter = (() => {
       if (ok(out[i])) while (r > width && !filletSamples(out[i-1], out[i], out[i+1], r).every(ok)) r /= 2;
       out[i].maxR = r;
     }
-    return Geo.groovePolyline(out, width, MAX_CORNER_RADIUS);
+    return { contour: Geo.groovePolyline(out, width, MAX_CORNER_RADIUS), path: Geo.grooveCenterline(out, width, MAX_CORNER_RADIUS) };
   }
 
   function nearest(from, nodes){

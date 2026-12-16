@@ -97,9 +97,19 @@ const Layers = (() => {
   //                'zigzag' when omitted.
   //   stages     — (millType 'raster') how many equal depth stages the
   //                area is cleared in; 2 = half the thickness at a time
-  //   order      — (through cuts only) layers with a higher `order` are
-  //                cut after those with a lower one (0 when omitted), so
-  //                the T-slot comes after the silhouette
+  //   order      — layers with a higher `order` are cut after those with
+  //                a lower one (0 when omitted), blind cuts and through cuts
+  //                each among themselves: the T-slot comes after the
+  //                silhouette, a channel's ramp after the pocket it starts in
+  //   startDepth — (blind pockets) the floor of the shallower pocket this
+  //                one deepens, read like `depth`: passes start there, not at
+  //                the face; give it a higher `order` than that pocket's
+  //   tool       — a bit from GCodeProfile's catalogue ('4x22') instead
+  //                of the one picked by depth: a narrow pocket deeper than
+  //                the short 4 mm bit reaches
+  //   millType 'ramp' — a cable channel's sloped start (CABLE_CHANNEL_RAMP):
+  //                no depth of its own, the entry carries it (see
+  //                js/elements/logic/cable-channels.js)
   //   cnc        — (layer level, not inside `machining`) true: a layer
   //                that exists only for G-code, hidden everywhere else
   // DIMENSIONS has no `machining` — it's pure on-screen/on-paper
@@ -217,6 +227,12 @@ const Layers = (() => {
   CABLE_CHANNEL_5_5:  { name: 'CABLE_CHANNEL_5_5',  color: 4,
     style: { stroke: '#e0a84a', fillOpacity: 0.15, strokeWidth: 1.5, dashed: true },
     machining: { side: 'bottom', depth: 5.5, depthAnchor: 'bottom', millType: 'pocket', entry: 'zigzag' } },
+
+  // sloped start of a channel that leaves its source deeper than the
+  // channel itself (cableNode.depth, see js/elements/logic/cable-channels.js)
+  CABLE_CHANNEL_RAMP: { name: 'CABLE_CHANNEL_RAMP', color: 4, cnc: true,
+    style: { stroke: '#e0a84a', fillOpacity: 0 },
+    machining: { side: 'bottom', millType: 'ramp', order: 2, tool: '4x22' } },
 
   CABLE_POCKET: { name: 'CABLE_POCKET', color: 4,
     style: { stroke: '#e0a84a', fillOpacity: 0.15, strokeWidth: 1.5, dashed: true },

@@ -53,10 +53,10 @@
 // entryPassMoves in gcode-toolpath.js.
 // ============================================================================
 const ExportGCode = (() => {
-  const { pickTool, resolveDepth, feedFor, safeZ: profileSafeZ } = GCodeProfile;
-  const { toMachineShape, toMachineDirection } = GCodeMachine;
+  const { TOOLS, pickTool, resolveDepth, feedFor, safeZ: profileSafeZ } = GCodeProfile;
+  const { toMachineShape, toMachineDirection, toMachinePoint } = GCodeMachine;
   const { buildShapePaths } = GCodeOffset;
-  const { toolpathMoves, ringGroupMoves, rasterPocketMoves } = GCodeToolpath;
+  const { toolpathMoves, ringGroupMoves, rasterPocketMoves, rampMoves } = GCodeToolpath;
 
   // --------------------------------------------------------------------
   // Top-level: entries -> grouped files
@@ -115,14 +115,16 @@ const ExportGCode = (() => {
     const isThrough = it => it.targetZ <= 1e-6;
     const out = [];
     let pos = { x: 0, y: 0 };
-    // Blind cuts first; then through cuts, lowest `order` first (the
-    // T-slot after the silhouette), each batch nearest-neighbour.
-    const passes = [{ through: false, order: 0 }];
-    [...new Set(items.filter(isThrough).map(it => it.order || 0))].sort((a, b) => a - b)
-      .forEach(order => passes.push({ through: true, order }));
+    // Blind cuts first; then through cuts; each lowest `order` first (the
+    // T-slot after the silhouette, a channel's ramp after the pocket it
+    // starts in), each batch nearest-neighbour.
+    const passes = [];
+    for (const through of [false, true])
+      [...new Set(items.filter(it => isThrough(it) === through).map(it => it.order || 0))].sort((a, b) => a - b)
+        .forEach(order => passes.push({ through, order }));
     for (const { through, order } of passes){
       const byEntry = new Map();
-      for (const it of items) if (isThrough(it) === through && (!through || (it.order || 0) === order)) {
+      for (const it of items) if (isThrough(it) === through && (it.order || 0) === order) {
         if (!byEntry.has(it.entryIdx)) byEntry.set(it.entryIdx, []);
         byEntry.get(it.entryIdx).push(it);
       }
@@ -161,10 +163,21 @@ const ExportGCode = (() => {
       if (!machining || machining.depth === 'none') continue;
       if (entry.closed === false) continue; // open reference lines only
 
+      if (machining.millType === 'ramp') {
+        const r = rampItem(entry, machining, p, safeZ);
+        if (!r) continue;
+        if (r.warning) warnings.push(r.warning);
+        const key = machining.side + '|' + r.tool.id;
+        if (!groups.has(key)) groups.set(key, { side: machining.side, tool: r.tool, items: [] });
+        groups.get(key).items.push({ path: r.path, targetZ: r.targetZ, feed: feedFor(r.tool, layerId), entryIdx, order: machining.order });
+        continue;
+      }
+
       const { cutDepthMM, targetZ } = resolveDepth(machining, thickness);
       if (cutDepthMM <= 1e-6) continue; // 0-depth reference contour, nothing to mill
 
-      const tool = pickTool(cutDepthMM, thickness);
+      const tool = machining.tool ? TOOLS[machining.tool] : pickTool(cutDepthMM, thickness);
+      if (cutDepthMM > tool.fluteLength + 1e-6) warnings.push(`Слой ${layerId}: глубина ${Geo.cleanRound(cutDepthMM, 2)} мм больше длины режущей части фрезы ф${tool.diameter}х${tool.fluteLength}`);
       const toolRadius = tool.diameter / 2;
       const millType = machining.millType || 'contour';
 
@@ -172,6 +185,10 @@ const ExportGCode = (() => {
       if (!groups.has(key)) groups.set(key, { side: machining.side, tool, items: [] });
       const group = groups.get(key);
 
+      // A pocket deepening a shallower one (machining.startDepth): its
+      // passes start from that one's floor, not from the face.
+      const startZ = machining.startDepth != null
+        ? resolveDepth(Object.assign({}, machining, { depth: machining.startDepth }), thickness).targetZ : undefined;
       const shape = toMachineShape(entry.contour, machining.side, W, H);
       const feed = feedFor(tool, layerId);
       if (millType === 'raster') {
@@ -185,7 +202,7 @@ const ExportGCode = (() => {
       if (toolpaths.length === 0 && millType !== 'contour') {
         warnings.push(`Слой ${layerId}: фреза ф${tool.diameter} не помещается в контур, обработка пропущена`);
       }
-      for (const path of toolpaths) group.items.push({ path, targetZ, feed, entryIdx, entry: machining.entry, order: machining.order });
+      for (const path of toolpaths) group.items.push({ path, targetZ, startZ, feed, entryIdx, entry: machining.entry, order: machining.order });
     }
 
     const programs = [];
@@ -197,7 +214,7 @@ const ExportGCode = (() => {
       for (let i = 0; i < ordered.length; ){
         let j = i + 1;
         const it = ordered[i];
-        const cut = { thickness, targetZ: it.targetZ, tool, safeZ, feed: it.feed, entry: it.entry };
+        const cut = { thickness, targetZ: it.targetZ, startZ: it.startZ, tool, safeZ, feed: it.feed, entry: it.entry };
         if (it.path.moves) { moves.push(...it.path.moves); i++; continue; }
         if (it.path.gen !== undefined) while (j < ordered.length && ordered[j].entryIdx === it.entryIdx && ordered[j].path.gen !== undefined) j++;
         if (j - i > 1) moves.push(...ringGroupMoves(ordered.slice(i, j).map(x => x.path), cut));
@@ -211,6 +228,28 @@ const ExportGCode = (() => {
     // for a predictable download order) then tool id.
     programs.sort((a, b) => a.filename.localeCompare(b.filename, 'ru'));
     return { programs, warnings };
+  }
+
+  // A channel's sloped start (CABLE_CHANNEL_RAMP, see
+  // js/elements/logic/cable-channels.js): its floor runs from the source
+  // node's depth up to the channel's own. Null when there is nothing to
+  // cut (the node isn't deeper than the channel).
+  function rampItem(entry, machining, p, safeZ){
+    const { W, H, thickness } = p;
+    const { path, width, start, channelLayer } = entry.ramp;
+    const side = machining.side;
+    const startDepth = resolveDepth({ side, depth: start.depth, depthAnchor: start.depthAnchor }, thickness).cutDepthMM;
+    const channel = (Layers.get(channelLayer) || {}).machining;
+    const endDepth = channel ? resolveDepth(channel, thickness).cutDepthMM : 0;
+    if (startDepth <= endDepth + 1e-6) return null;
+    const tool = TOOLS[machining.tool] || pickTool(startDepth, thickness);
+    const pts = path.map(q => toMachinePoint(q.x, q.y, side, W, H));
+    const cut = { thickness, tool, safeZ, feed: feedFor(tool, entry.layer) };
+    const moves = rampMoves(pts, { width, startDepth, endDepth, rampLength: start.rampLength }, cut);
+    if (!moves) return { warning: `Слой ${entry.layer}: фреза ф${tool.diameter} шире канала ${width} мм, наклон не построен` };
+    const warning = startDepth > tool.fluteLength + 1e-6
+      ? `Слой ${entry.layer}: глубина ${Geo.cleanRound(startDepth, 2)} мм больше длины режущей части фрезы ф${tool.diameter}х${tool.fluteLength}` : null;
+    return { path: { moves, start: moves[0] }, targetZ: Geo.cleanRound(thickness - startDepth, 3), tool, warning };
   }
 
   function buildFiles(entries, p, orderNumber){

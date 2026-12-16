@@ -217,6 +217,11 @@ in which direction it leaves).
   `pultMgr` in `js/ui/element-managers.js`) and one `collectRequests(...)`
   line in `buildContours` of `cable-channels.js` (channel width and layer).
 - If the chosen target no longer exists, the channel is skipped (no fallback).
+- A source node can start deeper than the channel: `cableNode: { ..., depth, depthAnchor, rampLength? }`
+  (depth read like a layer's machining depth, `depthAnchor` 'bottom' by default). G-code then
+  also cuts a slope from that depth up to the channel's own (CNC-only layer `CABLE_CHANNEL_RAMP`,
+  default slope 1:5), entering from the element's own pocket — the pocket must be at least that
+  deep around the node (the USB-C hub: `depth: -1, depthAnchor: 'center'`).
 - All channels are laid out together by `ChannelRouter`
   (`js/core/channel-router.js`): around every feature milled from the
   underside or cut through (a new element's layers count automatically,
