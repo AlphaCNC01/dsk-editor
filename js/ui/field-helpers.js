@@ -235,7 +235,7 @@
         label: 'Тип',
         options: Object.keys(element.VARIANTS).map(k => {
           const v = element.VARIANTS[k];
-          return { value: k, text: v.sku && v.label ? `${v.sku} — ${v.label}` : (v.label || v.sku || k) };
+          return { value: k, text: v.sku && v.label ? `${v.sku} — ${v.label}` : (v.label || v.sku || k), hidden: !!v.hidden };
         })
       };
     }
@@ -254,7 +254,12 @@
     if (typeSelector && rawDefaults.type === undefined && element && element.defaultVariant) {
       rawDefaults.type = element.defaultVariant;
     }
-    const showTypeSelector = typeSelector && typeSelector.options.length > 1;
+    // Retired variants (`hidden: true` on the variant or on the option) are
+    // left out of the select, so new instances can't pick them — but a row
+    // whose instance already uses one (an old project) still lists it, so
+    // the select shows what the geometry draws.
+    const visibleOptions = (inst) => typeSelector.options.filter(o => !o.hidden || o.value === inst.type);
+    const showTypeSelector = typeSelector && typeSelector.options.filter(o => !o.hidden).length > 1;
 
     // Resolves a default value that may be a plain literal or a function
     // of (inst, p) — insetX/insetY/anchor can all be given either way.
@@ -322,12 +327,12 @@
       } : null,
       rowHtml: (inst, idx) => {
         let html = '';
-        if (showTypeSelector) {
+        if (showTypeSelector || (typeSelector && visibleOptions(inst).length > 1)) {
           html += `
             <div class="field">
               <label>${typeSelector.label}</label>
               <select data-field="type" data-idx="${idx}">
-                ${typeSelector.options.map(o => `<option value="${o.value}">${o.text}</option>`).join('')}
+                ${visibleOptions(inst).map(o => `<option value="${o.value}">${o.text}</option>`).join('')}
               </select>
             </div>`;
         }

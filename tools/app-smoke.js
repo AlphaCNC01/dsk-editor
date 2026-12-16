@@ -172,6 +172,33 @@ const project = (values = {}, instances = {}) => ({ ...BASE, values: { ...BASE.v
     await key('KeyZ', CTRL);
     check('loading a project starts a new history', await ev(`document.getElementById('rectW').value`) === '1900');
 
+    // Retired variants (hidden: true): not offered in a row of another type,
+    // still listed and selected in a row of an old project that uses them.
+    // The tray has one type left to offer, so a HOOK row has no select at all.
+    await load(project({}, {
+      pults: [{ type: 'standard', anchor: 'bottomLeft' }, { type: 'sensor', anchor: 'bottomRight' }],
+      trays: [{ type: 'HOOK', anchor: 'topCenter' }, { type: '60', anchor: 'topCenter' }, { type: '80', anchor: 'topCenter' }],
+      // no type: saved before types existed, drawn as the old default 'standard'
+      pullouts: [{ type: 'drawer610', anchor: 'bottom' }, { anchor: 'bottom' }],
+    }));
+    await sleep(300);
+    const typeSelects = await json(`[...document.querySelectorAll('select[data-field="type"]')]
+      .map(s => ({ value: s.value, options: [...s.options].map(o => o.value) }))`);
+    const pultRows = typeSelects.filter(s => s.options.includes('embeddedUsb'));
+    const trayRows = typeSelects.filter(s => s.options.includes('HOOK'));
+    const pulloutRows = typeSelects.filter(s => s.options.includes('drawer610'));
+    check('retired variants are hidden from new choices',
+      pultRows.length === 2 && trayRows.length === 2 && pulloutRows.length === 2
+      && !pultRows[0].options.includes('sensor') && trayRows.every(r => r.options.length === 2)
+      && !pulloutRows[0].options.includes('standard'), typeSelects);
+    check('an old project keeps its retired variant',
+      pultRows[1] && pultRows[1].value === 'sensor' && trayRows[0] && trayRows[0].value === '60'
+      && trayRows[1] && trayRows[1].value === '80' && pulloutRows[1] && pulloutRows[1].value === 'standard', typeSelects);
+    await ev(`document.getElementById('addPulloutsBtn').click(), 1`);
+    await sleep(200);
+    check('a new pull-out starts as the 610 mm drawer',
+      await ev(`[...document.querySelectorAll('select[data-field="type"]')].filter(s => [...s.options].some(o => o.value === 'drawer610')).pop().value`) === 'drawer610');
+
     check('no page errors', !page.errors.length, page.errors);
   } finally {
     await page.close();

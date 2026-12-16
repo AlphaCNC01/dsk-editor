@@ -5,13 +5,14 @@
 defineElement({
   id: 'pullout',
   paramsKey: 'pullouts',
-  defaultVariant: 'standard',
+  defaultVariant: 'drawer610',
   notes: `Выдвижная подставка: корпус и внутренняя рамка + 4 крепёжных отверстия. (0,0) — середина НИЖНЕГО края (не центр): отступ от нижнего края столешницы меряется до этого края.
 При включённой эргономичной выемке отступ по умолчанию равен её высоте, на угловой столешнице над вырезом — глубине выреза (см. менеджер в js/ui/element-managers.js).`,
   variants: {
     standard: {
       sku: 'ВЫДВ-СТ',
       label: 'Выдвижная подставка',
+      hidden: true,
       supplierSku: '',
       supplierMark: '',
       shapes: [

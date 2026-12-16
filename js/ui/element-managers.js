@@ -22,7 +22,7 @@
     return Object.keys(variants).map(key => {
       const v = variants[key];
       const text = v.sku && v.label ? `${v.sku} — ${v.label}` : (v.label || v.sku || key);
-      return { value: key, text };
+      return { value: key, text, hidden: !!v.hidden };
     });
   }
 
@@ -149,7 +149,7 @@
   const trayMgr = UI.createEmbeddableManager({
     key: 'trays', label: 'Лотки для сетевого фильтра', addLabel: 'Добавить лоток',
     defaults: { type: 'HOOK', anchor: 'top', insetX: 0, insetY: 115 },
-    typeSelector: { label: 'Тип лотка', options: [{value:'HOOK', text:'Лоток 60 см (HOOK)'}, {value:'60', text:'Лоток 60 см (старый)'}, {value:'80', text:'Лоток 80 см'}] },
+    typeSelector: { label: 'Тип лотка', options: [{value:'HOOK', text:'Лоток 60 см (HOOK)'}, {value:'60', text:'Лоток 60 см (старый)', hidden: true}, {value:'80', text:'Лоток 80 см', hidden: true}] },
     dimensionsDefault: false
   });
 

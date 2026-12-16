@@ -111,6 +111,11 @@
     if (!(data.version >= 2) && Array.isArray(inst.trays)) {
       inst.trays = inst.trays.map(t => (t && !t.type) ? { ...t, type: '60' } : t);
     }
+    // A pull-out saved without a type was drawn as 'standard' (the old
+    // default, now hidden; the default is 'drawer610'): pin it (DSK1152).
+    if (Array.isArray(inst.pullouts)) {
+      inst.pullouts = inst.pullouts.map(t => (t && !t.type) ? { ...t, type: 'standard' } : t);
+    }
     for (const { key, mgr } of UI.ELEMENT_MANAGERS) mgr.setItems(inst[key]);
     UI.render();
     // A loaded project is a new drawing — any zoom/pan left over from

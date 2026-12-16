@@ -25,6 +25,7 @@ defineElement({
     sensor: {
       sku: 'сенсорный',
       label: 'Сенсорный пульт',
+      hidden: true,
       supplierSku: '',
       supplierMark: '',
       shapes: [

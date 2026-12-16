@@ -12,6 +12,7 @@ HOOK — текущий лоток 60 см (по умолчанию), '60' — �
     '60': {
       sku: 'ЛОТ-60',
       label: 'Лоток 60 см (старый)',
+      hidden: true,
       supplierSku: '',
       supplierMark: '',
       shapes: [
@@ -27,6 +28,7 @@ HOOK — текущий лоток 60 см (по умолчанию), '60' — �
     '80': {
       sku: 'ЛОТ-80',
       label: 'Лоток 80 см',
+      hidden: true,
       supplierSku: '',
       supplierMark: '',
       shapes: [

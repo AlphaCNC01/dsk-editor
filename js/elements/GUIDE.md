@@ -133,6 +133,10 @@ A layer without `machining` is drawn and exported but never milled.
 A new **variant** of an existing element is only a new key in `variants`; the
 type selector picks it up automatically (`sku — label`).
 
+A variant that is no longer sold gets `hidden: true`: it drops out of the type
+selector (new instances can't pick it), but old projects that use it still
+open, draw and show it in their own row. Don't delete such a variant.
+
 Saved projects store variant keys and positions only, so geometry can change
 freely; renaming or removing a variant key breaks old projects that use it.
 

@@ -19,7 +19,7 @@ const ElementFile = (() => {
 `;
 
   const DEF_ORDER = ['id', 'paramsKey', 'defaultVariant', 'notes', 'ui', 'params', 'variants'];
-  const VARIANT_ORDER = ['sku', 'label', 'supplierSku', 'supplierMark', 'notes'];
+  const VARIANT_ORDER = ['sku', 'label', 'hidden', 'supplierSku', 'supplierMark', 'notes'];
   const SHAPE_ORDER = {
     rect:   ['type', 'name', 'x', 'y', 'w', 'h', 'r', 'angle', 'layer'],
     circle: ['type', 'name', 'x', 'y', 'd', 'layer'],
