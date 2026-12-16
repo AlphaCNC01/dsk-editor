@@ -68,7 +68,7 @@ const ElementSheet = (() => {
     const side = m.side === 'top' ? 'сверху' : 'снизу';
     const kind = (m.millType === 'pocket' || m.millType === 'raster') ? 'выборка' : 'контур';
     if (m.depth === 0 && m.depthAnchor === 'top' && m.side !== 'top') return `${kind}, насквозь`;
-    if (m.depthAnchor === 'center') return `${kind}, ${side}, гл. S/2+${num(m.depth)}`;
+    if (m.depthAnchor === 'center') return `${kind}, ${side}, гл. S/2${m.depth < 0 ? '−' : '+'}${num(Math.abs(m.depth))}`;
     if (m.depthAnchor === 'top' && m.side !== 'top') return `${kind}, ${side}, до ${num(m.depth)} от верха`;
     return `${kind}, ${side}, гл. ${num(m.depth)}`;
   }
