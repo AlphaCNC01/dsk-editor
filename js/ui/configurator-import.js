@@ -67,10 +67,11 @@ const ConfiguratorImport = (() => {
   // for it); same as the notch list's own default in element-managers.js.
   const TOP_NOTCH_RADIUS = 5;
 
-  // Plain configurator JSON only knows the site's frame model: the regular
-  // frame ('std') is taken as our '60', the reinforced one ('pro') as '70'.
+  // Plain configurator JSON only knows the site's frame model, not the frame
+  // actually sold: 'std' (P60) is taken as RH60, 'pro' (P70) as DM70 — what
+  // ERP orders usually carry for them. An ERP card gives the exact one.
   // Anything non-electric (or unknown) becomes "no underframe".
-  const UNDERFRAME_BY_MODEL = { std: '60', pro: '70' };
+  const UNDERFRAME_BY_MODEL = { std: 'Rival-Home', pro: 'MoveDesk-MAX' };
 
   // An ERP card names the actual frame product ("Подъемное подстолье Deskos
   // DM70 усиленное, черное"); its article picks our underframe. VL70 is the
