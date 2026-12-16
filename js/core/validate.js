@@ -84,23 +84,36 @@ const Validate = (() => {
   // { side: 'top'|'bottom', depth (mm from that face), through } for a
   // milled layer, null for a drawn-only one (outline, bought parts,
   // dimensions, CNC duplicates). A layer without machining data yet (the
-  // USB hub's pocket) counts as a bottom pocket of unknown depth.
+  // 4usb hub's pocket) counts as a bottom pocket of unknown depth.
   const CHANNEL_LAYERS = new Set(['CABLE_CHANNEL_4', 'CABLE_CHANNEL_5_5']);
   function cutOf(layer, thickness){
     const def = Layers.get(layer);
     if (!def || def.cnc || layer === 'OUTLINE' || layer === 'DIMENSIONS') return null;
     if (!def.machining) return /POCKET$/.test(layer) ? { side: 'bottom', depth: null, through: false } : null;
     const m = def.machining;
-    const depth = typeof GCodeProfile !== 'undefined'
+    const depth = depthOf(m, thickness);
+    return { side: m.side || 'bottom', depth, through: depth >= thickness - 1e-6 };
+  }
+  function depthOf(m, thickness){
+    return typeof GCodeProfile !== 'undefined'
       ? GCodeProfile.resolveDepth(m, thickness).cutDepthMM
       : (m.depthAnchor === 'center' ? thickness / 2 + m.depth : m.depthAnchor === 'top' && m.side === 'bottom' ? thickness - m.depth : m.depth);
-    return { side: m.side || 'bottom', depth, through: depth >= thickness - 1e-6 };
+  }
+  // A CNC-only pocket deepens what is drawn over it (the USB-C hub's pocket
+  // is drawn whole at 15.5, its middle is cut to 19): its depth counts, its
+  // area is already in the drawn one.
+  function cncPocketDepth(layer, thickness){
+    const def = Layers.get(layer), m = def && def.cnc && def.machining;
+    if (!m || m.millType !== 'pocket' || m.side === 'top' || typeof m.depth !== 'number') return null;
+    const depth = depthOf(m, thickness);
+    return depth < thickness - 1e-6 ? depth : null;
   }
 
   // ---------- the drawing, grouped by what drew it ----------
-  function groupsOf(p){
+  // `forCnc`: with the CNC-only layers (only their depth is used, see millOf).
+  function groupsOf(p, forCnc = false){
     const groups = new Map();
-    for (const e of Drawing.build(p)) {
+    for (const e of Drawing.build(p, forCnc)) {
       if (!e.source) continue;
       const id = sourceId(e.source);
       if (!groups.has(id)) groups.set(id, { id, source: e.source, entries: [] });
@@ -114,6 +127,8 @@ const Validate = (() => {
     let topDepth = 0, bottomDepth = 0, unknownDepth = false;
     for (const e of group.entries) {
       if (CHANNEL_LAYERS.has(e.layer) !== channels) continue;
+      const cncDepth = channels ? null : cncPocketDepth(e.layer, thickness);
+      if (cncDepth != null) bottomDepth = Math.max(bottomDepth, cncDepth);
       const cut = cutOf(e.layer, thickness);
       if (!cut) continue;
       const path = toPath(e.contour);
@@ -162,7 +177,7 @@ const Validate = (() => {
     }
 
     const T = p.thickness || 30;
-    const groups = groupsOf(p);
+    const groups = groupsOf(p, true);
     const outline = union((groups.get('tabletop') || { entries: [] }).entries
       .filter(e => e.layer === 'OUTLINE').map(e => toPath(e.contour)));
     const elements = [...groups.values()].filter(g => !['tabletop', 'underframe', 'shape'].includes(g.source.key));

@@ -208,11 +208,28 @@ const Layers = (() => {
     style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
     machining: { side: 'bottom', depth: 6, depthAnchor: 'center', millType: 'pocket', entry: 'spiral' } },
 
-  // USB-C hub pocket (js/elements/usb-hub.js).
+  // USB hub pocket of the 4usb variant (js/elements/usb-hub.js).
   // TODO: machining (depth etc.) not decided yet. Without `machining`
   // the layer is drawn and exported to DXF/SVG/PNG but not milled.
   USB_HUB_POCKET: { name: 'USB_HUB_POCKET', color: 4,
     style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true } },
+
+  // USB-C hub (variant standard): the whole pocket, the one drawn, and its
+  // deeper parts on CNC-only layers. Depths from the mid-plane, so that the
+  // board sits in the middle of the tabletop: 15.5 / 17 / 19 from the
+  // bottom on a 40 mm one (the shop's HUB-TOP.tap). 4 mm bit (the strip
+  // under the ports is 7 wide), the long one: deeper than 4x17 reaches.
+  // The deeper parts start from the whole pocket's floor (startDepth) and
+  // are cut after it (order 1), like HUB-TOP.tap.
+  USB_HUB_POCKET_15_5: { name: 'USB_HUB_POCKET_15_5', color: 4,
+    style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
+    machining: { side: 'bottom', depth: -4.5, depthAnchor: 'center', millType: 'pocket', entry: 'spiral', tool: '4x22' } },
+  USB_HUB_POCKET_17: { name: 'USB_HUB_POCKET_17', color: 4, cnc: true,
+    style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
+    machining: { side: 'bottom', depth: -3, startDepth: -4.5, depthAnchor: 'center', millType: 'pocket', entry: 'spiral', tool: '4x22', order: 1 } },
+  USB_HUB_POCKET_19: { name: 'USB_HUB_POCKET_19', color: 4, cnc: true,
+    style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
+    machining: { side: 'bottom', depth: -1, startDepth: -4.5, depthAnchor: 'center', millType: 'pocket', entry: 'spiral', tool: '4x22', order: 1 } },
 
   EMBEDED_USB_POCKET:  { name: 'EMBEDED_USB_POCKET',  color: 4,
     style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
