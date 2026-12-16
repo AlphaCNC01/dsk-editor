@@ -80,6 +80,7 @@ const ConfiguratorImport = (() => {
     [/\bST60\b/i, '60'],
     [/\bST70\b/i, '70'],
     [/\bDM70\b/i, 'MoveDesk-MAX'],
+    [/\bDM60\b/i, 'MoveDesk-Opti'],
     [/\bRH60\b/i, 'Rival-Home'],
     [/\bVL70\b|X2DM-?PRO/i, 'X2DM-PRO'],
     [/\bDMDF\b/i, 'DMDF'],
@@ -101,7 +102,7 @@ const ConfiguratorImport = (() => {
   // The pult pair each underframe ships with (pult variants in
   // js/elements/pult.js).
   const PULT_BY_UNDERFRAME = {
-    '60': 'standard', '70': 'standard', 'MoveDesk-MAX': 'moveDeskMax',
+    '60': 'standard', '70': 'standard', 'MoveDesk-MAX': 'moveDeskMax', 'MoveDesk-Opti': 'moveDeskMax',
     'Rival-Home': 'rivalHome', 'DMDF': 'dmdf', 'X2DM-PRO': 'x2dmPro',
     'PE333': 'standard', // StolStoya: pult ST
   };

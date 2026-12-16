@@ -80,7 +80,7 @@ defineElement({
     },
     moveDeskMax: {
       sku: 'DM70',
-      label: 'Пульт DM70',
+      label: 'Пульт DM70 / DM60 (MoveDesk)',
       supplierSku: '',
       supplierMark: '',
       shapes: [
