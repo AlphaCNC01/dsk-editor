@@ -19,6 +19,8 @@
     cornerSide: el('cornerSide'), cornerW: el('cornerW'), cornerD: el('cornerD'),
     underframeType: el('underframeType'),
     underframeInsetH: el('underframeInsetH'), underframeInsetV: el('underframeInsetV'),
+    cornerFrameLayout: el('cornerFrameLayout'),
+    cornerFrameInsetFront: el('cornerFrameInsetFront'), cornerFrameShift: el('cornerFrameShift'),
     dimensionsOn: el('dimensionsOn'),
     woodTint: el('woodTint'), // order data only: saved with the project, not drawn
     gcodePreviewOn: el('gcodePreviewOn'),
@@ -29,6 +31,7 @@
   const rNotchField = el('rNotchField');
   const shapeInfo = el('shapeInfo');
   const underframeFieldsWrap = el('underframeFields');
+  const cornerFrameFieldsWrap = el('cornerFrameFields');
   const thicknessBadge = el('thicknessBadge');
   const svg = el('stage');
 
@@ -62,6 +65,9 @@
       underframeType: inputs.underframeType.value,
       underframeInsetH: underframeInsetH,
       underframeInsetV: parseFloat(inputs.underframeInsetV.value) || 0,
+      cornerFrameLayout: inputs.cornerFrameLayout.value,
+      cornerFrameInsetFront: parseFloat(inputs.cornerFrameInsetFront.value) || 0,
+      cornerFrameShift: parseFloat(inputs.cornerFrameShift.value) || 0,
       dimensionsOn: inputs.dimensionsOn.checked,
     };
     // Corner tabletop: { side, w, d } — the rectangle cut out of the front
@@ -131,10 +137,15 @@
     const check = underframeLogic && p.W > 0 ? underframeLogic.checkWidth(p) : null;
     underframeWidthInfo.hidden = !check;
     if (!check) return;
+    if (check.arms) {
+      const r = check.ranges.length ? ` (раздвигаются ${check.ranges.map(x => `${x[0]}–${x[1]}`).join(' и ')} мм)` : '';
+      underframeWidthInfo.textContent = `Лучи рамы: вдоль задней кромки ${check.arms.back} мм, боковой ${check.arms.side} мм${r}`;
+    } else {
     const range = check.min !== null || check.max !== null
       ? ` (раздвигается ${check.min ?? '?'}–${check.max ?? '?'} мм)`
       : ' (пределы раздвижки не заданы)';
     underframeWidthInfo.textContent = `Ширина рамы: ${check.width} мм${range}`;
+    }
     underframeWidthInfo.classList.toggle('underframe-warning', !!check.message);
     if (check.message) {
       const warn = document.createElement('div');
@@ -181,6 +192,8 @@
     cornerFieldsWrap.style.display = shape === 'corner' ? '' : 'none';
     rNotchField.style.display = shape === 'rect' ? 'none' : '';
     underframeFieldsWrap.classList.toggle('disabled', inputs.underframeType.value === 'none');
+    const frameData = Elements.def('underframe').variants[inputs.underframeType.value];
+    cornerFrameFieldsWrap.style.display = frameData && frameData.corner ? '' : 'none';
 
     const p = readParams();
     updateThicknessBadge(p.thickness);

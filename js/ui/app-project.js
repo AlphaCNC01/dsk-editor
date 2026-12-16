@@ -21,12 +21,14 @@
     'tabletopShape', 'notchH', 'notchBottom', 'notchTop',
     'cornerSide', 'cornerW', 'cornerD',
     'underframeType', 'underframeInsetH', 'underframeInsetV',
+    'cornerFrameLayout', 'cornerFrameInsetFront', 'cornerFrameShift',
     'dimensionsOn', 'woodTint',
     'frameArticle', 'orderExtras', 'orderComment',
   ];
-  // Order data a file may lack (saved before the field existed): reset on
+  // Fields a file may lack (saved before the field existed): reset on
   // load, so the previous project's values don't end up in this one.
-  const ORDER_FIELD_BLANKS = { woodTint: 'natural', frameArticle: '', orderExtras: '', orderComment: '' };
+  const ORDER_FIELD_BLANKS = { woodTint: 'natural', frameArticle: '', orderExtras: '', orderComment: '',
+    cornerFrameLayout: '', cornerFrameInsetFront: '50', cornerFrameShift: '0' };
 
   function buildProjectData(){
     const values = {};

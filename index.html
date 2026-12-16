@@ -233,6 +233,30 @@
             <input type="number" id="underframeInsetV" value="0" step="1">
           </div>
         </div>
+        <!-- Corner frames only (variant.corner): the side arm and how the
+             corner is assembled, js/elements/logic/underframe.js. -->
+        <div id="cornerFrameFields">
+          <div class="field" style="margin-top:8px;">
+            <label>Сборка угла</label>
+            <select id="cornerFrameLayout">
+              <option value="">Угол у глубокой части, планка вдоль задней кромки</option>
+              <option value="left">Угол слева, планка вдоль задней кромки</option>
+              <option value="leftSide">Угол слева, планка вдоль боковой кромки</option>
+              <option value="right">Угол справа, планка вдоль задней кромки</option>
+              <option value="rightSide">Угол справа, планка вдоль боковой кромки</option>
+            </select>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label>Отступ бокового луча от переда <span class="unit">мм</span></label>
+              <input type="number" id="cornerFrameInsetFront" value="50" min="0" step="1">
+            </div>
+            <div class="field">
+              <label>Смещение бокового луча от торца <span class="unit">мм</span></label>
+              <input type="number" id="cornerFrameShift" value="0" step="1">
+            </div>
+          </div>
+        </div>
         <!-- Frame width (between the legs' outer edges) and its check
              against the underframe's range: js/ui/app-render.js. -->
         <div class="hint" id="underframeWidthInfo"></div>

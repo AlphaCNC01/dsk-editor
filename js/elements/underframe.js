@@ -9,7 +9,8 @@ defineElement({
 (0,0) — середина внешнего (левого) края опоры. Отступ underframeInsetH считается от края столешницы до этой точки, underframeInsetV — сдвиг от середины столешницы по вертикали.
 Исходные данные — SVG из ArtCAM; окружности из кубических Безье переведены в точные дуги.
 frameWidthMin / frameWidthMax — пределы раздвижки рамы, мм: расстояние между внешними краями опор (= ширина столешницы − 2 × отступ). null — не задано, проверки нет.
-Ноги на полу (X2DM-PRO, DM70, RH60) — в слое PHYSICAL_BELOW (пунктир), остальное прилегает к столешнице — PHYSICAL.`,
+Ноги на полу (X2DM-PRO, DM70, RH60) — в слое PHYSICAL_BELOW (пунктир), остальное прилегает к столешнице — PHYSICAL.
+Угловые рамы (corner: true) устроены иначе — см. notes варианта PE333.`,
   variants: {
     '60': {
       sku: 'ST60',
@@ -210,6 +211,64 @@ frameWidthMin / frameWidthMax — пределы раздвижки рамы, м
         { type: 'hole', x: 17.5, y: -125, kind: 'A' },
         { type: 'hole', x: 17.5, y: -200, kind: 'A' },
         { type: 'hole', x: 390, y: 0, kind: 'A' },
+      ],
+    },
+    PE333: {
+      sku: 'LC-BK',
+      label: 'Подъемное угловое подстолье Deskos',
+      supplierSku: 'PE333',
+      supplierMark: 'StolStoya Titanium III',
+      notes: `Угловая рама на трёх опорах. Чертежа нет: размеры прикинуты по фото поставщика (stolstoya.kz) — уточнить по живой раме.
+Известно: нога 700 × 80, стойка 80 × 50, планка угловой опоры 570, лучи раздвигаются 1200–1900 и 1340–1800 мм. Крайние опоры — как у ST60 (StolStoya) плюс нога; угловой узел — планка 570 × 40 с полудиском R175, нога 450 (длина угловой ноги и отверстия угла — догадка).
+Рама собирается как угодно: любой луч вдоль любой кромки, угол слева или справа.
+Фигуры нарисованы собранными при эталонной длине лучей (cornerRef): угол стоит в (0,0) — ось угловой стойки, пересечение осей лучей; луч вдоль планки идёт вправо (+X, part: 'endX'), второй — вперёд (−Y, part: 'endY'). js/elements/logic/underframe.js сдвигает крайние опоры на нужную длину лучей, поворачивает и отражает раму.
+Длина луча — от оси угловой стойки до внешнего края крайней опоры (как мерить по фото поставщика — неясно, принято так). armRanges — пределы раздвижки двух лучей, каким лучом какой — не важно.`,
+      corner: true,
+      armRanges: [[1200, 1900], [1340, 1800]],
+      cornerRef: { x: 1200, y: 1340 },
+      shapes: [
+        { type: 'rect', name: 'планка угловой опоры', x: 0, y: 0, w: 570, h: 40, layer: 'PHYSICAL', part: 'corner' },
+        { type: 'path', name: 'полудиск угла', layer: 'PHYSICAL', part: 'corner', verts: [
+          { x: -175, y: 0, bulge: 1 },
+          { x: 175, y: 0, bulge: 0 },
+        ] },
+        { type: 'rect', x: 407.5, y: 58.5, w: 465, h: 20, layer: 'PHYSICAL', part: 'corner' },
+        { type: 'rect', x: 407.5, y: -58.5, w: 465, h: 20, layer: 'PHYSICAL', part: 'corner' },
+        { type: 'rect', x: 58.5, y: -407.5, w: 20, h: 465, layer: 'PHYSICAL', part: 'corner' },
+        { type: 'rect', x: -58.5, y: -407.5, w: 20, h: 465, layer: 'PHYSICAL', part: 'corner' },
+        { type: 'rect', name: 'нога угловой опоры', x: 0, y: 0, w: 450, h: 80, layer: 'PHYSICAL_BELOW', part: 'corner' },
+        { type: 'hole', x: -267.5, y: 0, kind: 'A', part: 'corner' },
+        { type: 'hole', x: -137.5, y: 0, kind: 'A', part: 'corner' },
+        { type: 'hole', x: 137.5, y: 0, kind: 'A', part: 'corner' },
+        { type: 'hole', x: 267.5, y: 0, kind: 'A', part: 'corner' },
+        { type: 'hole', x: -100, y: -100, kind: 'A', part: 'corner' },
+        { type: 'hole', x: 100, y: -100, kind: 'A', part: 'corner' },
+        { type: 'rect', name: 'планка крайней опоры', x: 1181.25, y: 0, w: 37.5, h: 575, layer: 'PHYSICAL', part: 'endX' },
+        { type: 'rect', x: 929.75, y: 58.5, w: 465.5, h: 20, layer: 'PHYSICAL', part: 'endX' },
+        { type: 'rect', x: 929.75, y: -58.5, w: 465.5, h: 20, layer: 'PHYSICAL', part: 'endX' },
+        { type: 'rect', x: 1081.75, y: 0, w: 161.5, h: 97, layer: 'PHYSICAL', part: 'endX' },
+        { type: 'rect', x: 947, y: 0, w: 25, h: 97, layer: 'PHYSICAL', part: 'endX' },
+        { type: 'rect', x: 709.5, y: 0, w: 25, h: 97, layer: 'PHYSICAL', part: 'endX' },
+        { type: 'rect', name: 'нога крайней опоры', x: 1160, y: 0, w: 80, h: 700, layer: 'PHYSICAL_BELOW', part: 'endX' },
+        { type: 'hole', x: 1172.5, y: 267.5, kind: 'A', part: 'endX' },
+        { type: 'hole', x: 1172.5, y: 137.5, kind: 'A', part: 'endX' },
+        { type: 'hole', x: 1172.5, y: -137.5, kind: 'A', part: 'endX' },
+        { type: 'hole', x: 1172.5, y: -267.5, kind: 'A', part: 'endX' },
+        { type: 'hole', x: 947, y: 0, kind: 'A', part: 'endX' },
+        { type: 'hole', x: 709.5, y: 0, kind: 'A', part: 'endX' },
+        { type: 'rect', name: 'планка крайней опоры', x: 0, y: -1321.25, w: 575, h: 37.5, layer: 'PHYSICAL', part: 'endY' },
+        { type: 'rect', x: 58.5, y: -1069.75, w: 20, h: 465.5, layer: 'PHYSICAL', part: 'endY' },
+        { type: 'rect', x: -58.5, y: -1069.75, w: 20, h: 465.5, layer: 'PHYSICAL', part: 'endY' },
+        { type: 'rect', x: 0, y: -1221.75, w: 97, h: 161.5, layer: 'PHYSICAL', part: 'endY' },
+        { type: 'rect', x: 0, y: -1087, w: 97, h: 25, layer: 'PHYSICAL', part: 'endY' },
+        { type: 'rect', x: 0, y: -849.5, w: 97, h: 25, layer: 'PHYSICAL', part: 'endY' },
+        { type: 'rect', name: 'нога крайней опоры', x: 0, y: -1300, w: 700, h: 80, layer: 'PHYSICAL_BELOW', part: 'endY' },
+        { type: 'hole', x: 267.5, y: -1312.5, kind: 'A', part: 'endY' },
+        { type: 'hole', x: 137.5, y: -1312.5, kind: 'A', part: 'endY' },
+        { type: 'hole', x: -137.5, y: -1312.5, kind: 'A', part: 'endY' },
+        { type: 'hole', x: -267.5, y: -1312.5, kind: 'A', part: 'endY' },
+        { type: 'hole', x: 0, y: -1087, kind: 'A', part: 'endY' },
+        { type: 'hole', x: 0, y: -849.5, kind: 'A', part: 'endY' },
       ],
     },
   },

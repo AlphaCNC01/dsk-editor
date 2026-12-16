@@ -528,8 +528,21 @@ const Dimensions = (() => {
     // frame (inside, along the frame's top), and the vertical shift away
     // from its centered position (outside, on the left).
     if (params.underframeType !== 'none') {
-      const data = Elements.all().find(e => e.id === 'underframe').VARIANTS[params.underframeType];
-      if (data) {
+      const logic = Elements.all().find(e => e.id === 'underframe');
+      const data = logic.VARIANTS[params.underframeType];
+      if (data && data.corner) {
+        // Corner frame: the back arm's end leg from the far end, the side
+        // arm's end leg from the front edge, each along the leg's plate.
+        const g = logic.cornerGeometry(params);
+        const half = 300; // about half an end leg's top plate
+        const insetH = params.underframeInsetH;
+        const y = g.yc + half;
+        if (insetH) addInner(g.side === 'left'
+          ? request('h', { x: W - insetH, y }, { x: W, y }, { pref: y + 15, noExt: [false, true] })
+          : request('h', { x: 0, y }, { x: insetH, y }, { pref: y + 15, noExt: [true, false] }));
+        const x = g.side === 'left' ? g.xc + half : g.xc - half;
+        if (g.insetFront) addInner(request('v', { x, y: 0 }, { x, y: g.insetFront }, { pref: x + (g.side === 'left' ? 15 : -15), noExt: [true, false] }));
+      } else if (data) {
         const insetH = params.underframeInsetH;
         const insetV = params.underframeInsetV || 0;
         const centeredTopY = (underframeBaseY(params) + H) / 2 + data.height / 2;

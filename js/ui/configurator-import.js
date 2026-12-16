@@ -83,6 +83,7 @@ const ConfiguratorImport = (() => {
     [/\bRH60\b/i, 'Rival-Home'],
     [/\bVL70\b|X2DM-?PRO/i, 'X2DM-PRO'],
     [/\bDMDF\b/i, 'DMDF'],
+    [/\bLC-BK\b|\bPE333\b/i, 'PE333'],
   ];
 
   // USB hub types of the configurator -> our variants. A type that isn't
@@ -102,6 +103,7 @@ const ConfiguratorImport = (() => {
   const PULT_BY_UNDERFRAME = {
     '60': 'standard', '70': 'standard', 'MoveDesk-MAX': 'moveDeskMax',
     'Rival-Home': 'rivalHome', 'DMDF': 'dmdf', 'X2DM-PRO': 'x2dmPro',
+    'PE333': 'standard', // StolStoya: pult ST
   };
 
   // fy of embedded parts is a fraction of the tabletop depth, measured from
@@ -198,7 +200,10 @@ const ConfiguratorImport = (() => {
     const frame = components.find(x => /подстолье/i.test(x.type || ''));
     if (frame) {
       const name = (frame.product && frame.product.name) || frame.type;
-      const hit = UNDERFRAME_BY_ARTICLE.find(([re]) => re.test(name));
+      // The corner frame's name carries no article ("Подъемное угловое
+      // подстолье Deskos, черное"): match the article too.
+      const article = (frame.product && frame.product.article) || '';
+      const hit = UNDERFRAME_BY_ARTICLE.find(([re]) => re.test(name) || re.test(article));
       underframeType = hit ? hit[1] : 'none';
       if (!hit) extras.push(name);
     }

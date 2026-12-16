@@ -114,6 +114,14 @@ MY_POCKET: { name: 'MY_POCKET', color: 4,           // DXF colour index
 
 A layer without `machining` is drawn and exported but never milled.
 
+## Underframe
+
+`underframe` variants are one leg each (the logic mirrors it into the right
+leg), except corner frames (`corner: true`, e.g. `PE333`): their shapes are
+the whole frame assembled at reference arm lengths, each tagged
+`part: 'corner' | 'endX' | 'endY'`, and `js/elements/logic/underframe.js`
+moves the end legs, turns and mirrors it (see the variant's notes).
+
 ## Adding an element
 
 1. Write `js/elements/<name>.js` (one `defineElement`), by hand or in the geometry editor.
