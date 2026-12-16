@@ -9,9 +9,10 @@
 // (top/bottom — see js/core/layers.js) and a depth-based tool pick (see
 // GCodeProfile.pickTool) partition the whole drawing into a handful of
 // independent toolpath files; the operator loads one bit, runs its file(s)
-// for the current side, then swaps to the next bit. Naming follows the
-// shop's own convention: "<order>-{лиц|тыл} ф<tool>.tap" — see
-// buildFilename.
+// for the current side, then swaps to the next bit. Bits of one diameter
+// share a program (the longest one cuts it all, see mergeSameDiameter).
+// Naming follows the shop's own convention: "<order>-{лиц|тыл}
+// ф<tool>.tap" — see buildFilename.
 //
 // WHY BOTTOM-SIDE GEOMETRY GETS MIRRORED HERE (NOT UPSTREAM):
 // The editor always draws in one shared top-down design view, including
@@ -205,6 +206,7 @@ const ExportGCode = (() => {
       for (const path of toolpaths) group.items.push({ path, targetZ, startZ, feed, entryIdx, entry: machining.entry, order: machining.order });
     }
 
+    mergeSameDiameter(groups);
     const programs = [];
     for (const { side, tool, items } of groups.values()){
       const ordered = chainCoaxialCircles(orderItems(items));
@@ -250,6 +252,23 @@ const ExportGCode = (() => {
     const warning = startDepth > tool.fluteLength + 1e-6
       ? `Слой ${entry.layer}: глубина ${Geo.cleanRound(startDepth, 2)} мм больше длины режущей части фрезы ф${tool.diameter}х${tool.fluteLength}` : null;
     return { path: { moves, start: moves[0] }, targetZ: Geo.cleanRound(thickness - startDepth, 3), tool, warning };
+  }
+
+  // Bits of one diameter on one side make one program, on the longest of
+  // them: it reaches everything the shorter one does, and the cutting data
+  // (feed, speed, depth per pass) is the same, so the operator runs one file
+  // instead of two (a 4x17 for the shallow work and a 4x22 for the USB-C
+  // hub pocket). Feeds were taken per bit, so they carry over as they are.
+  function mergeSameDiameter(groups){
+    for (const [key, g] of [...groups.entries()]){
+      let into = null;
+      for (const o of groups.values())
+        if (o !== g && o.side === g.side && o.tool.diameter === g.tool.diameter && o.tool.fluteLength > g.tool.fluteLength
+          && (!into || o.tool.fluteLength > into.tool.fluteLength)) into = o;
+      if (!into) continue;
+      into.items.push(...g.items);
+      groups.delete(key);
+    }
   }
 
   function buildFiles(entries, p, orderNumber){

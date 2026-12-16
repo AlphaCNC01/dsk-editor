@@ -4,7 +4,7 @@ How the export of CNC programs (`.tap`) for the shop's router works. The program
 
 ## Machine and conditions
 
-- Controller software: **NCStudio 5.5.60**. No tool changer: one file per (side, cutter), the cutter is changed by hand, `T1M6` in the header.
+- Controller software: **NCStudio 5.5.60**. No tool changer: one file per (side, cutter), the cutter is changed by hand, `T1M6` in the header. Cutters of one diameter on one side share a file, on the longest of them (a 4x17 job plus a 4x22 one = one 4x22 file).
 - Stock is furniture panel cut to size and held by vacuum. **No tabs and no onion skin**; through-cuts go down to Z0.
 - Simplicity first: dull cutters, an imprecise machine, weak vacuum. Settings must be easy to tweak; no complex strategies.
 - Z zero is the table surface; the top of the board is Z = thickness. Safe height is a fixed Z50.
