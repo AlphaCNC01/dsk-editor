@@ -33,7 +33,7 @@ Pipeline: `entries → (profile) → machine shapes → offset → moves (entrie
 - Header: `T1M6`, `G17`, `G0Z50.000`, `G0X0.000Y0.000S<rpm>M3`. Footer: `G0Z50.000`, `G0X0.000Y0.000` (twice), `M30`, empty line.
 - Coordinates with 3 decimals, modal output (repeated X/Y/Z and `G1` are omitted), feed as `G1F<feed>` or in the first `G1`.
 - **CRLF** line endings.
-- File name: `<order>-{лиц|тыл} ф<d>х<len>.tap` (лиц = face/top, тыл = back/bottom; the shop's naming).
+- File name: `<order>-{face|back}-<d>x<len>.tap`, e.g. `DSK1231-back-4x22.tap` (face = лиц/top, back = тыл/bottom). ASCII only — some machines refuse Cyrillic file names; a Cyrillic order number is transliterated.
 
 ## Cutters and cutting data
 

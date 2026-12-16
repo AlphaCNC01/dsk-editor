@@ -11,8 +11,8 @@
 // independent toolpath files; the operator loads one bit, runs its file(s)
 // for the current side, then swaps to the next bit. Bits of one diameter
 // share a program (the longest one cuts it all, see mergeSameDiameter).
-// Naming follows the shop's own convention: "<order>-{лиц|тыл}
-// ф<tool>.tap" — see buildFilename.
+// Named "<order>-{face|back}-<d>x<len>.tap", ASCII only — see
+// buildFilename.
 //
 // WHY BOTTOM-SIDE GEOMETRY GETS MIRRORED HERE (NOT UPSTREAM):
 // The editor always draws in one shared top-down design view, including
@@ -225,10 +225,10 @@ const ExportGCode = (() => {
       }
       programs.push({ filename: buildFilename(orderNumber, side, tool), side, tool, safeZ, moves });
     }
-    // Stable order: side (тыл before лиц matches production order — face
-    // first, back second — but files are independent so this is purely
-    // for a predictable download order) then tool id.
-    programs.sort((a, b) => a.filename.localeCompare(b.filename, 'ru'));
+    // Stable order: the face first (it is milled first, then the panel is
+    // flipped), then by file name (the tool) — the files are independent,
+    // this is only a predictable download order.
+    programs.sort((a, b) => (a.side === 'top' ? 0 : 1) - (b.side === 'top' ? 0 : 1) || a.filename.localeCompare(b.filename));
     return { programs, warnings };
   }
 
@@ -278,13 +278,24 @@ const ExportGCode = (() => {
     }));
   }
 
-  // "<order>-{лиц|тыл} ф<tool>.tap" per the shop's own naming convention.
-  // side 'top' -> лиц (face), 'bottom' -> тыл (back) — see layers.js for
+  // "<order>-{face|back}-<d>x<len>.tap": the shop's лиц/тыл in Latin, since
+  // some machines refuse Cyrillic in file names (ASCII only, the order
+  // number transliterated). side 'top' -> face, 'bottom' -> back — see layers.js for
   // what `side` means for a given layer.
   function buildFilename(orderNumber, side, tool){
-    const sideLabel = side === 'top' ? 'лиц' : 'тыл';
-    const order = (orderNumber || '').trim() || 'panel';
-    return `${order}-${sideLabel} ф${tool.diameter}х${tool.fluteLength}.tap`;
+    const sideLabel = side === 'top' ? 'face' : 'back';
+    const order = asciiName((orderNumber || '').trim()) || 'panel';
+    return `${order}-${sideLabel}-${tool.diameter}x${tool.fluteLength}.tap`;
+  }
+  const TRANSLIT = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y',
+    к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts',
+    ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' };
+  function asciiName(s){
+    return [...s].map(c => {
+      const t = TRANSLIT[c.toLowerCase()];
+      if (t === undefined) return /[A-Za-z0-9._-]/.test(c) ? c : '-';
+      return c === c.toLowerCase() ? t : t.charAt(0).toUpperCase() + t.slice(1);
+    }).join('').replace(/-+/g, '-').replace(/^-|-$/g, '');
   }
 
   // --------------------------------------------------------------------
