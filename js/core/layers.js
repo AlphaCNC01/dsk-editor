@@ -217,19 +217,29 @@ const Layers = (() => {
   // USB-C hub (variant standard): the whole pocket, the one drawn, and its
   // deeper parts on CNC-only layers. Depths from the mid-plane, so that the
   // board sits in the middle of the tabletop: 15.5 / 17 / 19 from the
-  // bottom on a 40 mm one (the shop's HUB-TOP.tap). 4 mm bit (the strip
-  // under the ports is 7 wide), the long one: deeper than 4x17 reaches.
+  // bottom on a 30 mm one (the shop's HUB-TOP.tap, written for 30 mm),
+  // 20.5 / 22 / 24 on a 40 mm one. 4 mm bit (the strip
+  // under the ports is 7 wide), the long one: deeper than 4x17 reaches;
+  // the middle (26 wide) with the 8 mm bit picked by depth (8x32 / 8x42),
+  // as 24 on 40 mm is past the 4x22's flutes.
   // The deeper parts start from the whole pocket's floor (startDepth) and
   // are cut after it (order 1), like HUB-TOP.tap.
   USB_HUB_POCKET_15_5: { name: 'USB_HUB_POCKET_15_5', color: 4,
     style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
-    machining: { side: 'bottom', depth: -4.5, depthAnchor: 'center', millType: 'pocket', entry: 'spiral', tool: '4x22' } },
+    machining: { side: 'bottom', depth: 0.5, depthAnchor: 'center', millType: 'pocket', entry: 'spiral', tool: '4x22' } },
+  // Recess for the oak lid that closes the hub from below: the pocket
+  // 5 mm longer at each end, 5 mm short of the mid-plane like the board
+  // (10 from the bottom on 30 mm, 15 on 40 mm), leaving 5.5 mm between the
+  // lid and the hub's pocket floor; the lid is glued in along its sides.
+  USB_HUB_LID: { name: 'USB_HUB_LID', color: 4,
+    style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
+    machining: { side: 'bottom', depth: -5, depthAnchor: 'center', millType: 'pocket', entry: 'spiral' } },
   USB_HUB_POCKET_17: { name: 'USB_HUB_POCKET_17', color: 4, cnc: true,
     style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
-    machining: { side: 'bottom', depth: -3, startDepth: -4.5, depthAnchor: 'center', millType: 'pocket', entry: 'spiral', tool: '4x22', order: 1 } },
+    machining: { side: 'bottom', depth: 2, startDepth: 0.5, depthAnchor: 'center', millType: 'pocket', entry: 'spiral', tool: '4x22', order: 1 } },
   USB_HUB_POCKET_19: { name: 'USB_HUB_POCKET_19', color: 4, cnc: true,
     style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
-    machining: { side: 'bottom', depth: -1, startDepth: -4.5, depthAnchor: 'center', millType: 'pocket', entry: 'spiral', tool: '4x22', order: 1 } },
+    machining: { side: 'bottom', depth: 4, startDepth: 0.5, depthAnchor: 'center', millType: 'pocket', entry: 'spiral', order: 1 } },
 
   EMBEDED_USB_POCKET:  { name: 'EMBEDED_USB_POCKET',  color: 4,
     style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
