@@ -41,10 +41,31 @@
     return list ? list.querySelectorAll(':scope > .instance-row')[source.index] || null : null;
   }
 
+  // The browser's own smooth scroll has no speed setting and is slow over a
+  // long form: a short ease-out of our own, the row centred in the panel.
+  const SCROLL_MS = 180;
+  let scrollFrame = 0;
+  function scrollToRow(row){
+    cancelAnimationFrame(scrollFrame);
+    const box = controls.getBoundingClientRect(), r = row.getBoundingClientRect();
+    const max = controls.scrollHeight - controls.clientHeight;
+    const from = controls.scrollTop;
+    const to = Math.max(0, Math.min(max, from + r.top - box.top - Math.max(0, (controls.clientHeight - r.height) / 2)));
+    if (Math.abs(to - from) < 1) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { controls.scrollTop = to; return; }
+    const t0 = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / SCROLL_MS);
+      controls.scrollTop = from + (to - from) * (1 - Math.pow(1 - t, 3));
+      if (t < 1) scrollFrame = requestAnimationFrame(step);
+    };
+    scrollFrame = requestAnimationFrame(step);
+  }
+
   function goTo(source){
     const row = rowOf(source);
     if (!row) return;
-    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    scrollToRow(row);
     controls.querySelectorAll('.flash').forEach(n => n.classList.remove('flash'));
     void row.offsetWidth; // restart the animation on a repeated click
     row.classList.add('flash');
