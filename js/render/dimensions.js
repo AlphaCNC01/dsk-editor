@@ -62,6 +62,8 @@ const Dimensions = (() => {
   const W_LINE_GEOM_ALONG = 4;     // per mm a dimension line runs along drawn geometry
   const W_SHIFT = 0.4;             // per mm an inner line strays from its preferred spot
   const W_ROW = 150;               // per outer row further out
+  const W_INNER_FALLBACK = 600;    // an element's dimension inside the tabletop instead of in the rows outside
+  const EXT_REACH_MAX = 350;       // an element further than this from the edge keeps its dimension by itself
 
   // Callout (an element's name with an arrow to it).
   const CALLOUT_SHELF = 15;        // horizontal stretch of the leader next to the text
@@ -455,12 +457,16 @@ const Dimensions = (() => {
       if (!element.paramsKey) continue;
       for (const instance of (params[element.paramsKey] || [])) {
         const parts = element.buildContours({ ...params, [element.paramsKey]: [instance] }) || [];
+        // body: without the cable channel, which may run far from the element
         const box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+        const body = { ...box };
         for (const part of parts) for (const v of part.contour) {
-          box.minX = Math.min(box.minX, v.x); box.maxX = Math.max(box.maxX, v.x);
-          box.minY = Math.min(box.minY, v.y); box.maxY = Math.max(box.maxY, v.y);
+          for (const b of /^CABLE_CHANNEL/.test(part.layer) ? [box] : [box, body]) {
+            b.minX = Math.min(b.minX, v.x); b.maxX = Math.max(b.maxX, v.x);
+            b.minY = Math.min(b.minY, v.y); b.maxY = Math.max(b.maxY, v.y);
+          }
         }
-        if (box.minX < box.maxX) footprints.push({ owner: instance, box, clearBox: {
+        if (box.minX < box.maxX) footprints.push({ owner: instance, box, body: body.minX < body.maxX ? body : box, clearBox: {
           minX: box.minX - FOREIGN_CLEAR, minY: box.minY - FOREIGN_CLEAR, maxX: box.maxX + FOREIGN_CLEAR, maxY: box.maxY + FOREIGN_CLEAR,
         } });
       }
@@ -485,15 +491,50 @@ const Dimensions = (() => {
         // and one sitting on that edge counts as being on the edge.
         const frontY = /^bottom/.test(instance.anchor) ? tabletopFrontY(params, center.x) : 0;
         const onFront = frontY > 0 && Math.abs(center.y - frontY) < 0.5;
+        // An element inside the tabletop, measured from an edge, prefers
+        // its dimension outside, in the rows on the nearest side, with an
+        // extension line from the element's footprint; inside, next to the
+        // element, only when the rows there are crowded (outerAlt).
+        const outerAlt = (axis, p1) => {
+          if (!box) return null;
+          const body = fp.body;
+          const hz = axis === 'h';
+          const side = hz ? (center.y > H / 2 ? 'top' : 'bottom') : (center.x > W / 2 ? 'right' : 'left');
+          const edge = { x: side === 'right' ? W : 0, y: side === 'top' ? H : 0 };
+          const q1 = hz ? { x: p1.x, y: edge.y } : { x: edge.x, y: p1.y };
+          // Turned to an odd angle, the box's edge may be far from the
+          // element itself: then the extension line runs to its center.
+          const square = (((instance.rotation || 0) % 90) + 90) % 90 === 0;
+          const slide = square ? [null, hz ? [body.minY, body.maxY] : [body.minX, body.maxX]] : null;
+          // The extension line's stretch from the element out to the edge:
+          // too long, or across another element, and the dimension stays
+          // inside, by the element.
+          const u = hz ? center.x : center.y;
+          const [lo, hi] = hz ? [body.minY, body.maxY] : [body.minX, body.maxX];
+          const from = !slide ? (hz ? center.y : center.x) : (side === 'top' || side === 'right') ? hi : lo;
+          const to = hz ? edge.y : edge.x;
+          const ext = seg(axis, u, from, u, to);
+          if (Math.abs(to - from) > EXT_REACH_MAX) return null;
+          if (footprints.some(g => g.owner !== instance && clipLen(ext, g.body) > 0)) return null;
+          return request(axis, q1, center, { owner: instance, side, slide });
+        };
         if (instance.insetX) {
           const p1 = { x: anchorPt.x, y: center.y };
           if (onFront || onBoundary(center.y, H)) addOuter(request('h', p1, center, { owner: instance, side: onFront || Math.abs(center.y) < 0.5 ? 'bottom' : 'top' }));
-          else addInner(request('h', p1, center, { owner: instance, pref: center.y, noExt: [onBoundary(p1.x, W), false], slide: slideX }));
+          else {
+            const r = request('h', p1, center, { owner: instance, pref: center.y, noExt: [onBoundary(p1.x, W), false], slide: slideX });
+            if (r && !cut && onBoundary(p1.x, W) && (r.outerAlt = outerAlt('h', p1))) addOuter(r);
+            else addInner(r);
+          }
         }
         if (instance.insetY && !onFront) {
           const p1 = { x: center.x, y: frontY || anchorPt.y };
           if (onBoundary(center.x, W)) addOuter(request('v', p1, center, { owner: instance, side: Math.abs(center.x) < 0.5 ? 'left' : 'right' }));
-          else addInner(request('v', p1, center, { owner: instance, pref: center.x, noExt: [frontY > 0 || onBoundary(p1.y, H), false], slide: slideY }));
+          else {
+            const r = request('v', p1, center, { owner: instance, pref: center.x, noExt: [frontY > 0 || onBoundary(p1.y, H), false], slide: slideY });
+            if (r && !cut && !frontY && onBoundary(p1.y, H) && (r.outerAlt = outerAlt('v', p1))) addOuter(r);
+            else addInner(r);
+          }
         }
       }
     }
@@ -570,8 +611,8 @@ const Dimensions = (() => {
       let best = null, bestScore = Infinity;
       for (const sp of specs){
         if (sp.cost >= bestScore) break;
-        const c = candidate(req, sp.L, sp.side);
-        const sc = penalty(c, occ, geom, tableBounds, req.pref !== undefined, bestScore - sp.cost) + sp.cost;
+        const c = candidate(sp.req || req, sp.L, sp.side);
+        const sc = penalty(c, occ, geom, tableBounds, !!sp.inner, bestScore - sp.cost) + sp.cost;
         if (sc < bestScore) { bestScore = sc; best = c; best.row = sp.row; }
       }
       const out = commit(best, occ);
@@ -580,31 +621,37 @@ const Dimensions = (() => {
       return best;
     }
 
-    // Inner first, in definition order.
-    for (const req of inner){
+    function innerSpecs(req, base){
       const specs = [];
       const maxW = req.axis === 'h' ? H : W;
       for (let d = -INNER_RANGE; d <= INNER_RANGE; d += INNER_STEP){
         const L = req.pref + d;
         if (L < INNER_MARGIN || L > maxW - INNER_MARGIN) continue;
         if (req.avoid && L > req.avoid[0] && L < req.avoid[1]) continue;
-        for (const side of [1, -1]) specs.push({ L, side, cost: W_SHIFT * Math.abs(d) });
+        for (const side of [1, -1]) specs.push({ req, L, side, inner: true, cost: base + W_SHIFT * Math.abs(d) });
       }
-      if (!specs.length) specs.push({ L: req.pref, side: 1, cost: 0 });
+      return specs;
+    }
+
+    // Inner first, in definition order.
+    for (const req of inner){
+      const specs = innerSpecs(req, 0);
+      if (!specs.length) specs.push({ L: req.pref, side: 1, inner: true, cost: 0 });
       place(req, specs);
     }
 
     // Outer: shorter spans nearer to the part, longer ones further out.
     function placeOuter(req){
-      const side = SIDES[req.side];
-      const first = req.outermost ? rowsUsed[req.side] + 1 : 0;
-      const specs = [];
+      const out = req.outerAlt || req;
+      const side = SIDES[out.side];
+      const first = out.outermost ? rowsUsed[out.side] + 1 : 0;
+      const specs = req.outerAlt ? innerSpecs(req, W_INNER_FALLBACK) : [];
       for (let row = first; row <= first + MAX_ROWS; row++){
         const L = side.base + side.dir * (OUTER_GAP + row * ROW_STEP);
-        specs.push({ L, side: side.dir, row, cost: W_ROW * (row - first) });
+        specs.push({ req: out, L, side: side.dir, row, cost: W_ROW * (row - first) });
       }
       const best = place(req, specs);
-      rowsUsed[req.side] = Math.max(rowsUsed[req.side], best.row);
+      if (best.row !== undefined) rowsUsed[out.side] = Math.max(rowsUsed[out.side], best.row);
     }
     outer.sort((r1, r2) => (r1.b - r1.a) - (r2.b - r2.a)).forEach(placeOuter);
     overall.forEach(placeOuter);
