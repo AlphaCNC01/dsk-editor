@@ -57,6 +57,17 @@ function tabletopCornerCut(p){
   return { side: right ? 'right' : 'left', w: c.w, d: c.d, x0: right ? p.W - c.w : 0, x1: right ? p.W : c.w };
 }
 
+// Trapezoid tabletop (shape 'trapezoid'): both back corners cut off at a
+// slant, the same on the left and right — w along the back edge, d along
+// the side. p.trapCut = { w, d, r } (see readParams in app-render.js), r
+// rounds the four corners the cuts leave. Returns null when the tabletop
+// isn't a trapezoid or the cuts don't fit (then it is drawn without them).
+function tabletopTrapCut(p){
+  const c = p && p.trapCut;
+  if (!c || !(c.w > 0) || !(c.d > 0) || !(2 * c.w < p.W) || !(c.d < p.H)) return null;
+  return { w: c.w, d: c.d, r: c.r || 0 };
+}
+
 // Where the front edge is at a given x: 0, or the cut's depth over a
 // corner cut. Parts that sit on the front edge (pults, end USB chargers,
 // hubs, ...) default to it.
@@ -114,7 +125,8 @@ Elements.register((() => {
   //
   //   base shape — the rectangle W x H with its own corner radii (rBottom
   //                at the bottom, rTop at the top), or the corner
-  //                tabletop's L (see tabletopCornerCut above).
+  //                tabletop's L (see tabletopCornerCut above), or the
+  //                trapezoid (tabletopTrapCut).
   //   cutouts    — each is a polygon of {pt, r} corners whose "mouth"
   //                vertices lie exactly ON the base shape's edge: the
   //                bottom trapezoid notch, and every top notch (T-slot or
@@ -142,6 +154,12 @@ Elements.register((() => {
       { pt: [0, cut.d], r: rBottom }, { pt: [cut.x1, cut.d], r: rNotch },
       { pt: [cut.x1, 0], r: rBottom }, { pt: [W, 0], r: rBottom },
       { pt: [W, H], r: rTop },    { pt: [0, H], r: rTop },
+    ];
+    const trap = tabletopTrapCut(p);
+    if (trap) return [
+      { pt: [0, 0], r: rBottom }, { pt: [W, 0], r: rBottom },
+      { pt: [W, H - trap.d], r: trap.r }, { pt: [W - trap.w, H], r: trap.r },
+      { pt: [trap.w, H], r: trap.r },     { pt: [0, H - trap.d], r: trap.r },
     ];
     return [
       { pt: [0, 0], r: rBottom }, { pt: [W, 0], r: rBottom },
@@ -255,8 +273,8 @@ Elements.register((() => {
   }
 
   // The material each cutout removes (sharp corners), with the form part
-  // it comes from: the ergo notch and the corner cut ('shape'), each top
-  // notch ('topNotches', index). They are air in the drawing, so the
+  // it comes from: the ergo notch, the corner cut and the trapezoid's
+  // slanted cuts ('shape'), each top notch ('topNotches', index). They are air in the drawing, so the
   // preview's click-to-select finds them here rather than in the contours.
   function cutoutRegions(p){
     const sharp = corners => Geo.roundedPolygon(corners.map(c => ({ pt: c.pt, r: 0 })));
@@ -265,6 +283,12 @@ Elements.register((() => {
     if (cut) out.push({ source: { key: 'shape' }, contour: sharp([
       { pt: [cut.x0, 0] }, { pt: [cut.x1, 0] }, { pt: [cut.x1, cut.d] }, { pt: [cut.x0, cut.d] },
     ]) });
+    const trap = tabletopTrapCut(p);
+    if (trap) {
+      const { W, H } = p;
+      out.push({ source: { key: 'shape' }, contour: sharp([{ pt: [0, H - trap.d] }, { pt: [trap.w, H] }, { pt: [0, H] }]) });
+      out.push({ source: { key: 'shape' }, contour: sharp([{ pt: [W, H - trap.d] }, { pt: [W, H] }, { pt: [W - trap.w, H] }]) });
+    }
     return out;
   }
 

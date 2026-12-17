@@ -438,6 +438,16 @@ const Dimensions = (() => {
       addOuter(request('v', legCorner, sideCorner, { side: right ? 'right' : 'left' }));
     }
 
+    // Trapezoid: the back edge left between the slanted cuts, and one
+    // cut's width and depth (they are the same on both sides).
+    const trap = tabletopTrapCut(params);
+    if (trap) {
+      const sideCorner = { x: 0, y: H - trap.d }, backCorner = { x: trap.w, y: H };
+      addOuter(request('h', sideCorner, backCorner, { side: 'top' }));
+      addOuter(request('h', backCorner, { x: W - trap.w, y: H }, { side: 'top' }));
+      addOuter(request('v', sideCorner, backCorner, { side: 'left' }));
+    }
+
     // Top notches: width, and the shift from center when there is one.
     for (const notch of (params.topNotches || [])) {
       if (!(notch.width > 0) || notch.dimensionsOn === false) continue;
@@ -597,7 +607,7 @@ const Dimensions = (() => {
     // On a corner tabletop from the real corners, not from the cut's air.
     const leftCut = cut && cut.side === 'left', rightCut = cut && cut.side === 'right';
     overall.push(request('h', { x: 0, y: leftCut ? cut.d : 0 }, { x: W, y: rightCut ? cut.d : 0 }, { side: 'bottom', outermost: true }));
-    overall.push(request('v', { x: leftCut ? cut.x1 : 0, y: 0 }, { x: 0, y: H }, { side: 'left', outermost: true }));
+    overall.push(request('v', { x: leftCut ? cut.x1 : 0, y: 0 }, { x: trap ? trap.w : 0, y: H }, { side: 'left', outermost: true }));
 
     // ---- placement -------------------------------------------------------
     const occ = { texts: [], lines: [], dims: [], footprints };

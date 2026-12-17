@@ -20,6 +20,7 @@
     'orderNumber', 'rectW', 'rectH', 'rectThickness', 'rTop', 'rBottom', 'rNotch',
     'tabletopShape', 'notchH', 'notchBottom', 'notchTop',
     'cornerSide', 'cornerW', 'cornerD',
+    'trapW', 'trapD', 'trapR', 'trapNotchOn',
     'underframeType', 'underframeInsetH', 'underframeInsetV',
     'cornerFrameLayout', 'cornerFrameInsetFront', 'cornerFrameShift',
     'dimensionsOn', 'woodTint',
@@ -72,7 +73,7 @@
       throw new Error('Файл не похож на проект столешницы.');
     }
     // Files from before the shape select only say ergo or not (notchOn);
-    // a corner tabletop always has tabletopShape.
+    // the other shapes always have tabletopShape.
     const values = { ...data.values };
     if (!('tabletopShape' in values)) values.tabletopShape = values.notchOn === false ? 'rect' : 'ergo';
     data = { ...data, values };

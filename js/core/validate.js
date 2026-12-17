@@ -150,6 +150,8 @@ const Validate = (() => {
   const MIN_WALL = 2;
   // Room kept around the underframe's screw holes (mm): the screw head.
   const HOLE_CLEARANCE = 3;
+  // Wood needed around a frame's screw by a trapezoid's slanted edge (mm).
+  const SCREW_EDGE = 10;
   // Element pairs whose overlap is normal: two cable pockets at one spot
   // (one per channel), seen in real projects.
   const OVERLAP_OK = new Set(['cablePockets|cablePockets']);
@@ -165,6 +167,18 @@ const Validate = (() => {
     if (p.tabletopShape === 'corner' && !tabletopCornerCut(p)) {
       add('error', 'cornerCut', `Угловой вырез не помещается в столешницу ${p.W}×${p.H} и не нарисован.`, [{ key: 'shape' }]);
     }
+    const trap = tabletopTrapCut(p);
+    if (p.tabletopShape === 'trapezoid' && !trap) {
+      add('error', 'trapCut', `Скосы трапеции не помещаются в столешницу ${p.W}×${p.H} и не нарисованы.`, [{ key: 'shape' }]);
+    }
+    // A wire cutout opens onto the straight back edge: over a slanted cut
+    // it would be drawn (and milled) broken.
+    if (trap) (p.topNotches || []).forEach((n, index) => {
+      if (n.type === 'none' || !(n.width > 0)) return;
+      if (Math.abs(n.offset || 0) + n.width / 2 <= p.W / 2 - trap.w) return;
+      const source = { key: 'topNotches', index };
+      add('error', 'notchOnSlant', `${nameOf(source)} заходит на скос трапеции.`, [source], { x: Math.round(p.W / 2 + (n.offset || 0)), y: p.H });
+    });
     const underframe = Elements.all().find(e => e.id === 'underframe');
     const width = underframe && underframe.checkWidth(p);
     if (width && width.message) add('error', 'frameWidth', width.message, [{ key: 'underframe' }]);
@@ -182,6 +196,10 @@ const Validate = (() => {
     const outline = union((groups.get('tabletop') || { entries: [] }).entries
       .filter(e => e.layer === 'OUTLINE').map(e => toPath(e.contour)));
     const elements = [...groups.values()].filter(g => !['tabletop', 'underframe', 'shape'].includes(g.source.key));
+    // The material a trapezoid's slanted cuts remove.
+    const slants = trap ? union([
+      [[0, p.H - trap.d], [trap.w, p.H], [0, p.H]], [[p.W, p.H - trap.d], [p.W, p.H], [p.W - trap.w, p.H]],
+    ].map(tri => toPath(tri.map(([x, y]) => ({ x, y, bulge: 0 }))))) : [];
     const mills = new Map(elements.map(g => [g.id, millOf(g, T)]));
 
     // 1. Milling outside the tabletop: an element cut (partly) into air.
@@ -194,9 +212,12 @@ const Validate = (() => {
       if (total < MIN_AREA) continue;
       const out = subtract(all, outline);
       const outside = areaOf(out);
-      if (outside < MIN_AREA || outside / total < 0.2) continue;
+      // Nothing opens onto a trapezoid's slanted edge by design: any cut
+      // through it counts.
+      const onSlant = trap && areaOf(intersect(out, slants)) >= MIN_AREA;
+      if (outside < MIN_AREA || (outside / total < 0.2 && !onSlant)) continue;
       const share = Math.round(outside / total * 100);
-      add(share > 80 ? 'error' : 'warning', 'outside', `${nameOf(g.source)}: ${share}% фрезеровки за краем столешницы.`, [g.source], centerOf(out));
+      add(share > 80 ? 'error' : 'warning', 'outside', `${nameOf(g.source)}: ${Math.max(share, 1)}% фрезеровки за краем столешницы.`, [g.source], centerOf(out));
     }
 
     // 2. Two elements milled into the same place on the same side.
@@ -227,6 +248,13 @@ const Validate = (() => {
     // screwed to the tabletop). Being over a beam alone is common and fine
     // (a wireless charger above the crossbar), a hole covered is not.
     const frame = groups.get('underframe');
+    // On a trapezoid the frame's plates may reach under the slanted cuts:
+    // a screw there has no tabletop to go into, or sits at its very edge.
+    if (frame && trap) {
+      const holes = offset(frame.entries.filter(e => e.layer === 'HOLE_A').map(e => toPath(e.contour)), SCREW_EDGE);
+      const off = subtract(holes, outline);
+      if (areaOf(off) >= 1) add('error', 'frameOffTop', `Винты подстолья выходят за скос столешницы или ближе ${SCREW_EDGE} мм к нему: сдвиньте подстолье вперёд, увеличьте его отступ или уменьшите скос.`, [{ key: 'underframe' }], centerOf(off.slice(0, 1)));
+    }
     if (frame) {
       const holes = offset(frame.entries.filter(e => e.layer === 'HOLE_A').map(e => toPath(e.contour)), HOLE_CLEARANCE);
       for (const g of elements) {

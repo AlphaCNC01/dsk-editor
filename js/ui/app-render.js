@@ -17,6 +17,7 @@
     tabletopShape: el('tabletopShape'),
     notchH: el('notchH'), notchBottom: el('notchBottom'), notchTop: el('notchTop'),
     cornerSide: el('cornerSide'), cornerW: el('cornerW'), cornerD: el('cornerD'),
+    trapW: el('trapW'), trapD: el('trapD'), trapR: el('trapR'), trapNotchOn: el('trapNotchOn'),
     underframeType: el('underframeType'),
     underframeInsetH: el('underframeInsetH'), underframeInsetV: el('underframeInsetV'),
     cornerFrameLayout: el('cornerFrameLayout'),
@@ -28,6 +29,7 @@
   const gcodeInfo = el('gcodeInfo');
   const notchFieldsWrap = el('notchFields');
   const cornerFieldsWrap = el('cornerFields');
+  const trapFieldsWrap = el('trapFields');
   const rNotchField = el('rNotchField');
   const shapeInfo = el('shapeInfo');
   const underframeFieldsWrap = el('underframeFields');
@@ -44,6 +46,12 @@
     return cleaned || 'panel';
   }
 
+  // The ergo notch: the 'ergo' shape, or a trapezoid that has it ticked.
+  function ergoNotchOn(){
+    const shape = inputs.tabletopShape.value;
+    return shape === 'ergo' || (shape === 'trapezoid' && inputs.trapNotchOn.checked);
+  }
+
   function readParams(){
     const underframeInsetH = parseFloat(inputs.underframeInsetH.value) || 0;
 
@@ -58,7 +66,7 @@
       rBottom: parseFloat(inputs.rBottom.value) || 0,
       rNotch: parseFloat(inputs.rNotch.value) || 0,
       tabletopShape: inputs.tabletopShape.value,
-      notchOn: inputs.tabletopShape.value === 'ergo',
+      notchOn: ergoNotchOn(),
       notchH: parseFloat(inputs.notchH.value) || 0,
       notchBottom: parseFloat(inputs.notchBottom.value) || 0,
       notchTop: parseFloat(inputs.notchTop.value) || 0,
@@ -78,6 +86,12 @@
       side: inputs.cornerSide.value === 'left' ? 'left' : 'right',
       w: parseFloat(inputs.cornerW.value) || 0,
       d: parseFloat(inputs.cornerD.value) || 0,
+    } : null;
+    // Trapezoid: the slanted cuts at the back corners (tabletopTrapCut).
+    p.trapCut = p.tabletopShape === 'trapezoid' ? {
+      w: parseFloat(inputs.trapW.value) || 0,
+      d: parseFloat(inputs.trapD.value) || 0,
+      r: parseFloat(inputs.trapR.value) || 0,
     } : null;
 
     // Now that `p` has every plain param, resolve each element's own
@@ -154,18 +168,24 @@
     }
   }
 
-  // Under the shape fields: which radius goes where on a corner tabletop,
-  // or why its cut isn't drawn.
+  // Under the shape fields: which radius goes where on a corner or
+  // trapezoid tabletop, or why its cut isn't drawn.
   function updateShapeInfo(p){
-    let text = '';
+    let text = '', bad = false;
     if (p.tabletopShape === 'corner') {
-      text = tabletopCornerCut(p)
+      bad = !tabletopCornerCut(p);
+      text = !bad
         ? 'Внутренний угол — «Скругление углов выреза», остальные передние углы — «Скругление низ». Подстолье стоит по центру узкой части.'
         : `Вырез не помещается: ширина должна быть меньше ${p.W} мм, глубина — меньше ${p.H} мм.`;
+    } else if (p.tabletopShape === 'trapezoid') {
+      bad = !tabletopTrapCut(p);
+      text = !bad
+        ? `Скошены оба задних угла: ширина — вдоль задней кромки, глубина — вдоль боковой. Задняя кромка ${p.W - 2 * p.trapCut.w} мм. «Скругление верх» не используется.`
+        : `Скосы не нарисованы: ширина должна быть больше 0 и меньше ${p.W / 2} мм, глубина — больше 0 и меньше ${p.H} мм.`;
     }
     shapeInfo.textContent = text;
     shapeInfo.hidden = !text;
-    shapeInfo.classList.toggle('underframe-warning', p.tabletopShape === 'corner' && !tabletopCornerCut(p));
+    shapeInfo.classList.toggle('underframe-warning', bad);
   }
 
   // Called after every render with { p, entries } (entries: the drawn
@@ -188,9 +208,10 @@
     // Show/hide the field groups that only make sense when their own
     // toggle is on (the shape's own fields, the underframe).
     const shape = inputs.tabletopShape.value;
-    notchFieldsWrap.style.display = shape === 'ergo' ? '' : 'none';
+    trapFieldsWrap.style.display = shape === 'trapezoid' ? '' : 'none';
+    notchFieldsWrap.style.display = ergoNotchOn() ? '' : 'none';
     cornerFieldsWrap.style.display = shape === 'corner' ? '' : 'none';
-    rNotchField.style.display = shape === 'rect' ? 'none' : '';
+    rNotchField.style.display = shape === 'corner' || ergoNotchOn() ? '' : 'none';
     underframeFieldsWrap.classList.toggle('disabled', inputs.underframeType.value === 'none');
     const frameData = Elements.def('underframe').variants[inputs.underframeType.value];
     cornerFrameFieldsWrap.style.display = frameData && frameData.corner ? '' : 'none';

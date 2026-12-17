@@ -85,6 +85,25 @@ const project = (values = {}, instances = {}) => ({ ...BASE, values: { ...BASE.v
     c = await codes(project({ tabletopShape: 'corner', cornerSide: 'right', cornerW: '1700', cornerD: '300' }));
     check('corner cut wider than the tabletop: cornerCut', c.includes('cornerCut'), c);
 
+    const trap = (v = {}, inst = {}) => project({ tabletopShape: 'trapezoid', trapW: '420', trapD: '140', trapR: '50', trapNotchOn: true, underframeType: 'none', ...v }, inst);
+    c = await codes(trap());
+    check('trapezoid: no problems', c.length === 0, c);
+    const saved = await json('UI.buildProjectData().values');
+    check('trapezoid: saved with the project', saved.tabletopShape === 'trapezoid' && saved.trapW === '420' && saved.trapD === '140' && saved.trapNotchOn === true, saved);
+    check('trapezoid: ergo notch can be turned off', await (async () => {
+      const on = await ev('UI.readParams().notchOn');
+      await load(trap({ trapNotchOn: false }));
+      return on === true && await ev('UI.readParams().notchOn') === false;
+    })());
+    c = await codes(trap({ trapW: '800' }));
+    check('trapezoid cuts wider than the tabletop: trapCut', c.includes('trapCut'), c);
+    c = await codes(trap({}, { topNotches: [{ type: 'rect', width: 300, offset: 300, r: 5 }] }));
+    check('wire cutout over a slanted cut: notchOnSlant', c.includes('notchOnSlant'), c);
+    c = await codes(trap({}, { outletBlocks: [{ anchor: 'topLeft', insetX: 300, insetY: 115 }] }));
+    check('outlet block over a slanted cut: outside', c.includes('outside'), c);
+    c = await codes(trap({ underframeType: 'Rival-Home', rectH: '600', trapD: '300', underframeInsetH: '0' }));
+    check('frame screws under a slanted cut: frameOffTop', c.includes('frameOffTop'), c);
+
     // A channel the router can't lay: stand the router down for a moment.
     c = await codes(project({}, {
       chargers: [{ anchor: 'center', insetX: 0, insetY: 0, cableTarget: 'smallPocket:0' }],
