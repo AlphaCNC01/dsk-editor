@@ -150,8 +150,9 @@
         UI.applyProjectData(data);
         // A file picked or dropped by hand isn't tied to the projects
         // folder: "Сохранить" will write it to <order>/<order>.json there,
-        // asking first if that file already exists (app-projects-folder.js).
-        if (UI.setProjectLink) UI.setProjectLink(null);
+        // asking first if that file already exists and isn't this very file
+        // (app-projects-folder.js).
+        if (UI.setProjectLink) UI.setProjectLink(null, { sourceText: reader.result });
         if (warnings.length) alert('Проект загружен, но:\n• ' + warnings.join('\n• '));
       } catch (err) {
         alert('Не удалось загрузить проект: ' + err.message);

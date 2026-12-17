@@ -145,12 +145,28 @@
 
   // next: { order, mtime, snapshot? } for a folder file, or null for
   // "not in the folder"; dirty: true marks the state as unsaved from the
-  // start (e.g. opened from the old browser history).
-  function setProjectLink(next, { dirty = false } = {}){
+  // start (e.g. opened from the old browser history). sourceText: the text
+  // of a file loaded by hand ("Загрузить" / drag and drop) — only its hash
+  // is kept, so saving can tell the folder's own file picked by hand from
+  // a different project with the same number.
+  function setProjectLink(next, { dirty = false, sourceText = null } = {}){
     const snapshot = dirty ? null : (next && next.snapshot) || currentSnapshot();
     link = next && next.order ? { order: next.order, mtime: next.mtime, snapshot } : { order: null, mtime: 0, snapshot };
+    const source = sourceText != null ? hashText(sourceText) : next && next.source;
+    if (source) link.source = source;
     updateIndicator();
     if (UI.saveDraftLocally) UI.saveDraftLocally();
+  }
+
+  // FNV-1a over UTF-16 code units, plus the length — enough to recognise
+  // the same file, not a security check.
+  function hashText(text){
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(16) + ':' + text.length;
   }
 
   function isDirty(){
@@ -205,7 +221,10 @@
       if (existing) {
         const fmt = formatTimestamp(existing.lastModified);
         if (!link || link.order !== order) {
-          if (!confirm(`В папке уже есть проект ${order} (изменён ${fmt}), и открыт был не он.\nПерезаписать его текущим макетом?`)) return;
+          // The same file picked by hand with "Загрузить": nothing on disk
+          // that this tab hasn't seen, so no question.
+          const sameFile = link && link.source && link.source === hashText(await existing.text());
+          if (!sameFile && !confirm(`В папке уже есть проект ${order} (изменён ${fmt}), и открыт был не он.\nПерезаписать его текущим макетом?`)) return;
         } else if (existing.lastModified > link.mtime + 1000) {
           if (!confirm(`Файл ${order}.json изменили на диске после открытия (${fmt}).\nПерезаписать его текущим макетом?`)) return;
         }
