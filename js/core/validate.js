@@ -28,6 +28,7 @@ const Validate = (() => {
     outletBlocks: 'Блок розеток', phoneStands: 'Паз под телефон', trays: 'Лоток',
     pullouts: 'Выдвижная подставка', usbChargers: 'Торцевая USB-зарядка', usbHubs: 'USB-хаб',
     cablePockets: 'Кабельная выемка', pcHolders: 'Подвес для ПК', lights: 'Подсветка',
+    throughCutouts: 'Сквозной вырез',
   };
   function nameOf(source){
     if (!source) return '?';

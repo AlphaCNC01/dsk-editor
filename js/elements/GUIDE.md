@@ -85,7 +85,9 @@ them (`w`, `h`, `d`; a rect grows about its centre). The app shows one number
 field per parameter in the element's section (empty = default) and stores
 the values in the project. A default that depends on the tabletop goes into
 `paramDefaults` of a hand-written manager (the light's length in
-`js/ui/element-managers.js`). With `dimension: true` the drawing dimensions the
+`js/ui/element-managers.js`). A parameter with `variants: ['circle']` belongs to those
+variants only: its field is shown just for them, and its shapes are looked
+for just there (the through cutout's diameter vs. width and depth). With `dimension: true` the drawing dimensions the
 first driven shape along that field (the light's length). The editor and the
 drawing sheet show the defaults. `node tools/check-elements.js` checks the declarations and the
 geometry with every parameter changed.

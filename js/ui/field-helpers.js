@@ -224,6 +224,9 @@
     const params = cfg.params || (element && element.params) || [];
     // cfg.paramDefaults: { key: (inst, p) => number } replaces a parameter's
     // fixed default with a live one, like a function-valued inset.
+    // A parameter with `variants` belongs to those variants only (the
+    // circular cutout's diameter, the rectangular one's width).
+    const paramsFor = (inst) => params.filter(prm => !prm.variants || prm.variants.includes(inst.type || (element && element.defaultVariant)));
     const paramDefault = (prm, inst, p) => evalVal((cfg.paramDefaults || {})[prm.key] ?? prm.default, inst, p);
     // Instance data that doesn't change the geometry (the outlet block's
     // colour): one select each, [{ key, label, options: [{ value, text }] }].
@@ -345,8 +348,9 @@
               </select>
             </div>`).join('');
         html += insetFieldsHtml(idx, inst);
-        if (params.length) {
-          html += '<div class="field-col">' + params.map(prm => `
+        const own = paramsFor(inst);
+        if (own.length) {
+          html += '<div class="field-col">' + own.map(prm => `
             <div class="field">
               <label>${prm.label} <span class="unit">мм</span></label>
               <input type="number" data-field="${prm.key}" data-idx="${idx}" value="${inst[prm.key] != null ? inst[prm.key] : ''}" placeholder="${prm.default}"${prm.min != null ? ` min="${prm.min}"` : ''} step="1">

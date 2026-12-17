@@ -57,6 +57,7 @@ const PRECACHE = [
   "js/elements/cable-pocket.js",
   "js/elements/pc-holder.js",
   "js/elements/light.js",
+  "js/elements/through-cutout.js",
   // elements:end
   "js/export/dxf.js",
   "js/export/gcode-arcs.js",

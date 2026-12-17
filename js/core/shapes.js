@@ -181,9 +181,16 @@ const Shapes = (() => {
       if (!prm.label) out.push(`${where}: нет label`);
       if (!Number.isFinite(prm.default)) out.push(`${where}: default должен быть числом`);
       if (!Array.isArray(prm.drives) || !prm.drives.length) { out.push(`${where}: нет drives`); return; }
+      // `variants`: the parameter belongs to these variants only (its field
+      // is shown and its shapes are looked for only there)
+      if (prm.variants != null) {
+        if (!Array.isArray(prm.variants) || !prm.variants.length) out.push(`${where}: variants — непустой массив ключей вариантов`);
+        else for (const vk of prm.variants) if (!(variants || {})[vk]) out.push(`${where}: нет варианта ${vk}`);
+      }
+      const own = Object.entries(variants || {}).filter(([vk]) => !Array.isArray(prm.variants) || prm.variants.includes(vk));
       for (const dr of prm.drives) {
         if (dr.k != null && !Number.isFinite(dr.k)) out.push(`${where}: k должен быть числом`);
-        for (const [vk, v] of Object.entries(variants || {})) {
+        for (const [vk, v] of own) {
           const hit = (v.shapes || []).filter(s => s.name === dr.shape);
           if (!hit.length) out.push(`${where}: в варианте ${vk} нет фигуры «${dr.shape}»`);
           for (const s of hit) if (!(NUMERIC_FIELDS[s.type] || []).includes(dr.field)) out.push(`${where}: у фигуры «${dr.shape}» (${s.type}) нет числового поля «${dr.field}»`);
