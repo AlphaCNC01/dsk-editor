@@ -7,7 +7,9 @@
 //
 // What belongs to what comes from the contours' `source` tags (see
 // Elements): { key, index } = the list and its row, or a fixed part of the
-// form ('underframe', 'shape').
+// form ('underframe', 'shape'). A click on the tabletop itself, away from
+// every element, goes to its size; a click off the tabletop, to the
+// project's fields (order number).
 // ============================================================================
 
 (function(){
@@ -26,10 +28,11 @@
   // The fixed parts of the form have their own fieldsets; list items are
   // rows of `<key>List`.
   const FIXED_SECTIONS = { underframe: 'underframe', shape: 'ergo', tabletop: 'tabletop' };
-  const FIXED_FOCUS = { underframe: 'underframeType', shape: 'tabletopShape', tabletop: 'rectW' };
+  const FIXED_FOCUS = { underframe: 'underframeType', shape: 'tabletopShape', tabletop: 'rectW', project: 'orderNumber' };
 
   function rowOf(source){
     if (!source) return null;
+    if (source.key === 'project') return el('orderHeader');
     if (source.index == null) {
       const section = FIXED_SECTIONS[source.key];
       return section ? controls.querySelector(`fieldset[data-section="${section}"]`) : null;
@@ -82,8 +85,14 @@
 
   function buildCandidates(){
     const list = [];
+    list.tabletop = [];
     if (!last || !last.entries) return list;
     for (const e of last.entries) {
+      if (e.source && e.source.key === 'tabletop' && e.layer === 'OUTLINE') {
+        const poly = Geo.tessellateContour(e.contour, 32, true);
+        if (poly.length > 2) list.tabletop.push(poly);
+        continue;
+      }
       if (!e.source || e.source.key === 'tabletop' || e.layer === 'DIMENSIONS') continue;
       const poly = Geo.tessellateContour(e.contour, 32, true);
       if (poly.length > 2) list.push({ source: e.source, poly, area: polygonArea(poly) });
@@ -124,6 +133,16 @@
     return best ? best.source : null;
   }
 
+  // What a click goes to: the element under it, else the tabletop if the
+  // point is on it, else the project.
+  function clickTarget(clientX, clientY){
+    const hit = hitTest(clientX, clientY);
+    if (hit) return hit;
+    const at = toDrawing(clientX, clientY);
+    if (at && candidates && candidates.tabletop.some(poly => pointInPolygon(at.pt, poly))) return { key: 'tabletop' };
+    return { key: 'project' };
+  }
+
   // ---------- events ----------
   let press = null;
   preview.addEventListener('pointerdown', (e) => {
@@ -135,8 +154,7 @@
     const start = press;
     press = null;
     if (!start || start.multi || Math.hypot(e.clientX - start.x, e.clientY - start.y) > CLICK_SLOP_PX) return;
-    const hit = hitTest(e.clientX, e.clientY);
-    if (hit) goTo(hit);
+    goTo(clickTarget(e.clientX, e.clientY));
   });
   preview.addEventListener('pointercancel', () => { press = null; });
 
@@ -146,7 +164,7 @@
     if (e.pointerType !== 'mouse' || e.buttons || hoverFrame) return;
     hoverFrame = requestAnimationFrame(() => {
       hoverFrame = 0;
-      preview.classList.toggle('over-element', !!hitTest(e.clientX, e.clientY));
+      preview.classList.toggle('over-element', clickTarget(e.clientX, e.clientY).key !== 'project');
     });
   });
 

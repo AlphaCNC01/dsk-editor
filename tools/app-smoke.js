@@ -8,7 +8,8 @@
 //     shows their number;
 //   - a click on an element goes to its settings (its row flashes, the
 //     cursor goes into its field), nothing is drawn over the preview, a
-//     click on the empty tabletop does nothing;
+//     click on the empty tabletop goes to its size, off the tabletop to
+//     the order number;
 //   - Ctrl+Z / Ctrl+Y (by key position: the Russian layout too) undo and
 //     redo field edits, list additions and removals; loading a project
 //     starts a new history.
@@ -136,10 +137,17 @@ const project = (values = {}, instances = {}) => ({ ...BASE, values: { ...BASE.v
     check('click on the underframe: its type select', f.id === 'underframeType', f);
     check('its section flashes', JSON.stringify(await flashing()) === '["underframe"]', await flashing());
 
-    await ev(`document.activeElement.blur(), 1`);
+    await sleep(1300);
     await click(await at(800, 500));
     f = await focused();
-    check('click on the empty tabletop: no field gets the cursor', !f.field && !f.id, f);
+    check('click on the empty tabletop: cursor in its width', f.id === 'rectW', f);
+    check('the size section flashes', JSON.stringify(await flashing()) === '["tabletop"]', await flashing());
+
+    await sleep(1300);
+    await click(await at(800, -60));
+    f = await focused();
+    check('click off the tabletop: cursor in the order number', f.id === 'orderNumber', f);
+    check('the project section flashes', await ev(`document.getElementById('orderHeader').classList.contains('flash')`));
 
     // ---------- undo / redo ----------
     await load(project());
