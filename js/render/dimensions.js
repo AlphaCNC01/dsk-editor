@@ -575,8 +575,8 @@ const Dimensions = (() => {
       }
     }
 
-    // Underframe: the horizontal inset from the tabletop's left edge to the
-    // frame (inside, along the frame's top), and the vertical shift away
+    // Underframe: the horizontal inset from the tabletop's left edge (and
+    // the right one, when the frame is shifted sideways) to the frame (inside, along the frame's top), and the vertical shift away
     // from its centered position (outside, on the left).
     if (params.underframeType !== 'none') {
       const logic = Elements.all().find(e => e.id === 'underframe');
@@ -594,11 +594,13 @@ const Dimensions = (() => {
         const x = g.side === 'left' ? g.xc + half : g.xc - half;
         if (g.insetFront) addInner(request('v', { x, y: 0 }, { x, y: g.insetFront }, { pref: x + (g.side === 'left' ? 15 : -15), noExt: [true, false] }));
       } else if (data) {
-        const insetH = params.underframeInsetH;
+        const insetL = underframeSideInset(params, 'left'), insetR = underframeSideInset(params, 'right');
         const insetV = params.underframeInsetV || 0;
         const centeredTopY = (underframeBaseY(params) + H) / 2 + data.height / 2;
         const actualTopY = centeredTopY + insetV;
-        if (insetH) addInner(request('h', { x: 0, y: actualTopY }, { x: insetH, y: actualTopY }, { pref: actualTopY + 15, noExt: [true, false] }));
+        if (insetL) addInner(request('h', { x: 0, y: actualTopY }, { x: insetL, y: actualTopY }, { pref: actualTopY + 15, noExt: [true, false] }));
+        // Shifted sideways: the two insets differ, so the right one too.
+        if (params.underframeShift && insetR) addInner(request('h', { x: W - insetR, y: actualTopY }, { x: W, y: actualTopY }, { pref: actualTopY + 15, noExt: [false, true] }));
         if (insetV) addOuter(request('v', { x: 0, y: centeredTopY }, { x: 0, y: actualTopY }, { side: 'left' }));
       }
     }

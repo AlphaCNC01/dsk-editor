@@ -20,6 +20,7 @@
     trapW: el('trapW'), trapD: el('trapD'), trapR: el('trapR'), trapNotchOn: el('trapNotchOn'),
     underframeType: el('underframeType'),
     underframeInsetH: el('underframeInsetH'), underframeInsetV: el('underframeInsetV'),
+    underframeShift: el('underframeShift'),
     cornerFrameLayout: el('cornerFrameLayout'),
     cornerFrameInsetFront: el('cornerFrameInsetFront'), cornerFrameShift: el('cornerFrameShift'),
     dimensionsOn: el('dimensionsOn'),
@@ -33,6 +34,7 @@
   const rNotchField = el('rNotchField');
   const shapeInfo = el('shapeInfo');
   const underframeFieldsWrap = el('underframeFields');
+  const underframeShiftField = el('underframeShiftField');
   const cornerFrameFieldsWrap = el('cornerFrameFields');
   const thicknessBadge = el('thicknessBadge');
   const svg = el('stage');
@@ -50,6 +52,12 @@
   function ergoNotchOn(){
     const shape = inputs.tabletopShape.value;
     return shape === 'ergo' || (shape === 'trapezoid' && inputs.trapNotchOn.checked);
+  }
+
+  // The chosen underframe is a corner one (its own fields place it).
+  function isCornerFrame(){
+    const data = Elements.def('underframe').variants[inputs.underframeType.value];
+    return !!(data && data.corner);
   }
 
   function readParams(){
@@ -73,6 +81,8 @@
       underframeType: inputs.underframeType.value,
       underframeInsetH: underframeInsetH,
       underframeInsetV: parseFloat(inputs.underframeInsetV.value) || 0,
+      // To the right; a corner frame or none has no such shift.
+      underframeShift: inputs.underframeType.value === 'none' || isCornerFrame() ? 0 : parseFloat(inputs.underframeShift.value) || 0,
       cornerFrameLayout: inputs.cornerFrameLayout.value,
       cornerFrameInsetFront: parseFloat(inputs.cornerFrameInsetFront.value) || 0,
       cornerFrameShift: parseFloat(inputs.cornerFrameShift.value) || 0,
@@ -213,8 +223,8 @@
     cornerFieldsWrap.style.display = shape === 'corner' ? '' : 'none';
     rNotchField.style.display = shape === 'corner' || ergoNotchOn() ? '' : 'none';
     underframeFieldsWrap.classList.toggle('disabled', inputs.underframeType.value === 'none');
-    const frameData = Elements.def('underframe').variants[inputs.underframeType.value];
-    cornerFrameFieldsWrap.style.display = frameData && frameData.corner ? '' : 'none';
+    cornerFrameFieldsWrap.style.display = isCornerFrame() ? '' : 'none';
+    underframeShiftField.style.display = isCornerFrame() ? 'none' : '';
 
     const p = readParams();
     updateThicknessBadge(p.thickness);

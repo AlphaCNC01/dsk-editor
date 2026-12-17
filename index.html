@@ -249,13 +249,20 @@
         <input type="text" id="frameArticle" placeholder="например, RH60-BK">
       </div>
       <div id="underframeFields" style="margin-top:12px;">
+        <div class="field">
+          <label>Отступ от краёв <span class="unit">мм</span></label>
+          <input type="number" id="underframeInsetH" value="50" min="0" step="1">
+        </div>
+        <!-- From the centre, signs as for an element anchored to it: X to
+             the right, Y to the back. -->
         <div class="row2">
-          <div class="field">
-            <label>Отступ <span class="unit">мм</span></label>
-            <input type="number" id="underframeInsetH" value="50" min="0" step="1">
+          <!-- Not for corner frames: their two ends are set separately. -->
+          <div id="underframeShiftField" class="field">
+            <label>Смещение по X <span class="unit">мм</span></label>
+            <input type="number" id="underframeShift" value="0" step="1">
           </div>
           <div class="field">
-            <label>Смещение <span class="unit">мм</span></label>
+            <label>Смещение по Y <span class="unit">мм</span></label>
             <input type="number" id="underframeInsetV" value="0" step="1">
           </div>
         </div>

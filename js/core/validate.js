@@ -183,6 +183,12 @@ const Validate = (() => {
     const width = underframe && underframe.checkWidth(p);
     if (width && width.message) add('error', 'frameWidth', width.message, [{ key: 'underframe' }]);
 
+    // Shifted sideways past the tabletop's edge.
+    if (p.underframeShift) {
+      const over = -Math.min(underframeSideInset(p, 'left'), underframeSideInset(p, 'right'));
+      if (over > 0) add('error', 'frameShift', `Подстолье выступает за ${p.underframeShift > 0 ? 'правый' : 'левый'} край столешницы на ${over} мм. Уменьшите смещение по X или увеличьте отступ.`, [{ key: 'underframe' }]);
+    }
+
     const article = String(opts.frameArticle || '').trim();
     if (article && p.underframeType && typeof ConfiguratorImport !== 'undefined' && ConfiguratorImport.underframeForArticle) {
       const expected = ConfiguratorImport.underframeForArticle(article);
@@ -296,7 +302,7 @@ const Validate = (() => {
   const r1 = (v) => Math.round(v * 10) / 10;
   function describe(p){
     const lines = [`Столешница ${p.W}×${p.H}×${p.thickness}, форма ${p.tabletopShape}, подстолье ${p.underframeType}` +
-      (p.underframeType !== 'none' ? ` (отступ ${p.underframeInsetH}, смещение ${p.underframeInsetV})` : '')];
+      (p.underframeType !== 'none' ? ` (отступ ${p.underframeInsetH}, смещение X ${p.underframeShift || 0}, Y ${p.underframeInsetV})` : '')];
     for (const g of groupsOf(p).values()) {
       if (g.source.key === 'tabletop') continue;
       const b = boundsOf(g.entries.filter(e => e.layer !== 'PHYSICAL_BELOW').map(e => e.contour)) || boundsOf(g.entries.map(e => e.contour));

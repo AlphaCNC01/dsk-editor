@@ -104,6 +104,18 @@ const project = (values = {}, instances = {}) => ({ ...BASE, values: { ...BASE.v
     c = await codes(trap({ underframeType: 'Rival-Home', rectH: '600', trapD: '300', underframeInsetH: '0' }));
     check('frame screws under a slanted cut: frameOffTop', c.includes('frameOffTop'), c);
 
+    const legs = () => json(`(() => { const p = UI.readParams(), u = Elements.all().find(e => e.id === 'underframe');
+      const b = Shapes.partsBounds(u.buildContours(p).map(c => ({ verts: c.contour }))); return [b.minX, p.W - b.maxX, u.checkWidth(p).width, ...p.pults.map(i => i.insetX)].map(Math.round); })()`);
+    const pultPair = { pults: [{ type: 'standard', anchor: 'bottomLeft' }, { type: 'standard', anchor: 'bottomRight' }] };
+    c = await codes(project({ underframeShift: '30' }, pultPair));
+    let l = await legs();
+    check('frame shifted right: both legs and the pults move, same width', JSON.stringify(l) === '[80,20,1500,190,130]' && !c.length, { l, c });
+    c = await codes(project({ underframeShift: '-70' }));
+    check('frame shifted past the edge: frameShift', c.includes('frameShift'), c);
+    await load(project({}, pultPair));
+    l = await legs();
+    check('a project without the shift loads centred', JSON.stringify(l) === '[50,50,1500,160,160]', l);
+
     // A channel the router can't lay: stand the router down for a moment.
     c = await codes(project({}, {
       chargers: [{ anchor: 'center', insetX: 0, insetY: 0, cableTarget: 'smallPocket:0' }],

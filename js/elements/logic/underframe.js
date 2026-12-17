@@ -9,6 +9,8 @@
 //   - the left leg's origin sits underframeInsetH in from the tabletop's
 //     left edge, the mirrored right leg's origin the same distance in from
 //     the right edge;
+//   - underframeShift moves both legs to the right (negative: left), the
+//     frame's width stays;
 //   - underframeInsetV shifts both vertically from the tabletop's centre
 //     (positive = up).
 // Not an embeddable list (there is one underframe per tabletop, chosen in
@@ -21,6 +23,13 @@
 function underframeBaseY(p){
   const cut = typeof tabletopCornerCut === 'function' ? tabletopCornerCut(p) : null;
   return cut ? cut.d : 0;
+}
+
+// How far in from the tabletop's left / right edge the frame's leg on that
+// side stands, with the sideways shift. Parts that follow the underframe
+// (pults, end USB, PC holder, ...) take their default place from it.
+function underframeSideInset(p, side){
+  return (p.underframeInsetH || 0) + (side === 'left' ? 1 : -1) * (p.underframeShift || 0);
 }
 
 Elements.register((() => {
@@ -41,8 +50,8 @@ Elements.register((() => {
     // On a corner tabletop the frame stands in the shallow part, behind
     // the cut (as in the configurator): its centre line is that part's.
     const bounds = { minX: 0, minY: underframeBaseY(p), maxX: p.W, maxY: p.H };
-    const leftPos = Elements.resolveInset('left', p.underframeInsetH || 0, p.underframeInsetV || 0, bounds);
-    const rightPos = Elements.resolveInset('right', p.underframeInsetH || 0, p.underframeInsetV || 0, bounds);
+    const leftPos = Elements.resolveInset('left', underframeSideInset(p, 'left'), p.underframeInsetV || 0, bounds);
+    const rightPos = Elements.resolveInset('right', underframeSideInset(p, 'right'), p.underframeInsetV || 0, bounds);
     return [
       ...buildSide(data, leftPos.x, leftPos.y, false),
       ...buildSide(data, rightPos.x, rightPos.y, true),

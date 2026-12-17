@@ -115,7 +115,12 @@
     return mgr;
   })();
 
-  const pultInsetX = (inst, p) => (p.underframeInsetH || 0) + (inst.type === 'embeddedUsb' ? 120 : 110);
+  // The underframe's inset on the side the part is anchored to (parts with
+  // a centred anchor: the plain inset).
+  const frameInset = (inst, p, anchor = inst.anchor || 'bottomRight') =>
+    /left$/i.test(anchor) ? underframeSideInset(p, 'left')
+      : /right$/i.test(anchor) ? underframeSideInset(p, 'right') : (p.underframeInsetH || 0);
+  const pultInsetX = (inst, p) => frameInset(inst, p) + (inst.type === 'embeddedUsb' ? 120 : 110);
   const pultMgr = UI.createEmbeddableManager({
     key: 'pults', label: 'Пульты управления', addLabel: 'Добавить пульт',
     defaults: {
@@ -173,7 +178,7 @@
   // buildContours), same "blank = follow the underframe" pattern as the
   // pult's insets — the placeholder shows the live computed default and
   // the field is only filled in once the user actually overrides it.
-  const endPartInsetX = (inst, p) => (p.underframeInsetH || 0) + 220;
+  const endPartInsetX = (inst, p) => frameInset(inst, p) + 220;
   const usbChargerMgr = UI.createEmbeddableManager({
     key: 'usbChargers', label: 'Торцевые USB-зарядки', addLabel: 'Добавить USB-зарядку',
     defaults: {
@@ -216,7 +221,7 @@
       .filter(b => b.minX <= 1 && b.maxY - b.minY >= 0.6 * (all.maxY - all.minY));
     return rails.length ? Math.max(...rails.map(b => b.maxX)) : 0;
   }
-  const pcHolderInsetX = (inst, p) => Math.round((p.underframeInsetH || 0) + underframeRailWidth(p.underframeType) + RAIL_GAP);
+  const pcHolderInsetX = (inst, p) => Math.round(frameInset(inst, p) + underframeRailWidth(p.underframeType) + RAIL_GAP);
   const pcHolderMgr = UI.createEmbeddableManager({
     key: 'pcHolders', label: 'Подвесы для ПК', addLabel: 'Добавить подвес',
     defaults: {
@@ -243,8 +248,8 @@
       big: {
         anchor: 'right',
         insetX: (inst, p) =>
-          p.underframeType === "60" ? p.underframeInsetH + 320 :
-          p.underframeType === "70" ? p.underframeInsetH + 350 :
+          p.underframeType === "60" ? frameInset(inst, p, inst.anchor || 'right') + 320 :
+          p.underframeType === "70" ? frameInset(inst, p, inst.anchor || 'right') + 350 :
           400,
         insetY: (inst, p) => p.underframeInsetV + underframeBaseY(p) / 2,
       },
@@ -317,10 +322,11 @@
   const LIGHT_FROM_BEAM = 50;            // at most, beam edge to the profile's centre
   const LIGHT_RAIL_GAP = 20;             // profile's end to the leg's top rail
 
-  // About 80 % of the tabletop's width, between the underframe's rails.
+  // About 80 % of the tabletop's width, between the underframe's rails
+  // (centred on the tabletop, so a shifted frame's leg further in limits it).
   function lightLength(p){
     const rail = underframeRailWidth(p.underframeType);
-    const between = rail ? p.W - 2 * ((p.underframeInsetH || 0) + rail + LIGHT_RAIL_GAP) : p.W;
+    const between = rail ? p.W - 2 * ((p.underframeInsetH || 0) + Math.abs(p.underframeShift || 0) + rail + LIGHT_RAIL_GAP) : p.W;
     return Math.max(100, Math.min(Math.round(p.W * 0.8 / 50) * 50, Math.floor(between / 50) * 50));
   }
 
