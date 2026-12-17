@@ -1,7 +1,6 @@
 // ============================================================================
 // UI app: projects folder — reads and writes order projects straight in the
-// folder of order folders on disk (…/дубовые столешницы JDK), replacing the
-// old localStorage "recent projects" history.
+// folder of order folders on disk (…/дубовые столешницы JDK).
 //
 // Layout on disk: <root>/<order>/<order>.json, e.g. DSK1160/DSK1160.json —
 // the same file the "Сохранить" button used to download. Other files in an
@@ -28,7 +27,6 @@
 
   const supported = typeof window.showDirectoryPicker === 'function';
   const IDB_NAME = 'dsk-editor', IDB_STORE = 'handles', IDB_KEY = 'projectsRoot';
-  const OLD_HISTORY_KEY = 'dskEditor.history.v1';
   const DIRTY_DEBOUNCE_MS = 300;
 
   let root = null;     // FileSystemDirectoryHandle with readwrite permission
@@ -145,7 +143,7 @@
 
   // next: { order, mtime, snapshot? } for a folder file, or null for
   // "not in the folder"; dirty: true marks the state as unsaved from the
-  // start (e.g. opened from the old browser history). sourceText: the text
+  // start (e.g. a restored draft that was never saved). sourceText: the text
   // of a file loaded by hand ("Загрузить" / drag and drop) — only its hash
   // is kept, so saving can tell the folder's own file picked by hand from
   // a different project with the same number.
@@ -254,13 +252,6 @@
     return div.innerHTML;
   }
 
-  function loadOldHistory(){
-    try {
-      const list = JSON.parse(localStorage.getItem(OLD_HISTORY_KEY) || '[]');
-      return Array.isArray(list) ? list : [];
-    } catch (err) { return []; }
-  }
-
   function renderMenu(){
     const header = el('historyMenu').querySelector('.history-header');
     const body = el('historyList');
@@ -280,7 +271,6 @@
           : '<p>Выберите папку с проектами заказов (DSK…/DSK….json).</p><button type="button" class="btn-icon" data-act="pick">Выбрать папку</button>';
       }
       body.appendChild(box);
-      renderOldHistory(body);
       return;
     }
 
@@ -295,7 +285,6 @@
     const rows = document.createElement('div');
     rows.className = 'folder-rows';
     body.appendChild(rows);
-    renderOldHistory(body);
 
     function renderRows(){
       rows.innerHTML = '';
@@ -326,35 +315,6 @@
         .catch(err => { rows.innerHTML = `<div class="history-empty" style="display:block">Не удалось прочитать папку: ${escapeHtml(err.message)}</div>`; });
     }
     setTimeout(() => search.focus(), 0);
-  }
-
-  // Read-only leftovers of the old localStorage history, so nothing that
-  // was only kept there gets lost: open one and save it into the folder.
-  function renderOldHistory(body){
-    const old = loadOldHistory();
-    if (!old.length) return;
-    const det = document.createElement('details');
-    det.className = 'old-history';
-    det.innerHTML = `<summary>Старая история браузера (${old.length})</summary>`;
-    for (const entry of old) {
-      const row = document.createElement('div');
-      row.className = 'history-item';
-      row.innerHTML = `
-        <div class="history-item-info">
-          <div class="history-item-order">${escapeHtml(entry.orderNumber || '(без номера)')}</div>
-          <div class="history-item-date">${formatTimestamp(entry.updatedAt)}</div>
-        </div>`;
-      row.addEventListener('click', () => {
-        if (isDirty() && !confirm('Текущий макет не сохранён. Открыть запись из старой истории?')) return;
-        try {
-          UI.applyProjectData(entry.data);
-          setProjectLink(null, { dirty: true });
-          closeMenu();
-        } catch (err) { alert('Не удалось открыть запись: ' + err.message); }
-      });
-      det.appendChild(row);
-    }
-    body.appendChild(det);
   }
 
   el('historyMenu').addEventListener('click', async (e) => {
