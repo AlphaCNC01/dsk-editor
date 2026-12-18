@@ -250,6 +250,19 @@ const Layers = (() => {
     style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
     machining: { side: 'bottom', depth: 12, depthAnchor: 'center', millType: 'pocket', entry: 'spiral' } },
 
+  // JetDesk pult built into the front edge (js/elements/pult.js, variant
+  // jetDeskEmbedded): the niche behind it for the cables, floor 7.5 mm
+  // under the top face (32.5 deep on 40 mm, as in JDK1471701200), and
+  // the slots for the nuts holding it, from the niche's floor down to
+  // 3 mm under the top face, plunged like the shop's program (an 8 mm
+  // slot leaves no room for a spiral)
+  JETDESK_PULT_POCKET: { name: 'JETDESK_PULT_POCKET', color: 4,
+    style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
+    machining: { side: 'bottom', depth: 7.5, depthAnchor: 'top', millType: 'pocket', entry: 'spiral' } },
+  JETDESK_PULT_NUT: { name: 'JETDESK_PULT_NUT', color: 4,
+    style: { stroke: '#e0a84a', fillOpacity: 0.3, dashed: true },
+    machining: { side: 'bottom', depth: 3, startDepth: 7.5, depthAnchor: 'top', millType: 'pocket', entry: 'plunge', order: 1 } },
+
    // 4x4mm cable channel groove
   CABLE_CHANNEL_4:  { name: 'CABLE_CHANNEL_4',  color: 4,
     style: { stroke: '#e0a84a', fillOpacity: 0.15, strokeWidth: 1, dashed: true },

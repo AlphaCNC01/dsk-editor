@@ -120,7 +120,7 @@
   const frameInset = (inst, p, anchor = inst.anchor || 'bottomRight') =>
     /left$/i.test(anchor) ? underframeSideInset(p, 'left')
       : /right$/i.test(anchor) ? underframeSideInset(p, 'right') : (p.underframeInsetH || 0);
-  const pultInsetX = (inst, p) => frameInset(inst, p) + (inst.type === 'embeddedUsb' ? 120 : 110);
+  const pultInsetX = (inst, p) => frameInset(inst, p) + (inst.type === 'embeddedUsb' || inst.type === 'jetDeskEmbedded' ? 120 : 110);
   const pultMgr = UI.createEmbeddableManager({
     key: 'pults', label: 'Пульты управления', addLabel: 'Добавить пульт',
     defaults: {
@@ -129,11 +129,11 @@
       insetX: pultInsetX,
       insetY: frontInsetY(pultInsetX)
     },
-    // Only the embeddedUsb variant has a USB module cutout to route a
+    // Only the built-in pults (embeddedUsb, jetDeskEmbedded) have a pocket to route a
     // channel from (see the pult element's own cableNode, defined only on
     // that variant) — Standard has nothing for a channel to start at.
     cableTargetLabel: 'Кабель-канал',
-    cableTargetWhen: (inst) => inst.type === 'embeddedUsb'
+    cableTargetWhen: (inst) => inst.type === 'embeddedUsb' || inst.type === 'jetDeskEmbedded'
   });
 
   const chargerMgr = UI.createEmbeddableManager({
