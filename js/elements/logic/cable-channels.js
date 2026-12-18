@@ -52,6 +52,18 @@
 // and depths for the G-code (see dipMoves in js/export/gcode-toolpath.js).
 // A slope that would run past the channel's end is cut short there (the
 // end is in a pocket, deeper anyway). Dips whose slopes would meet are one.
+//
+// A cable that is too short is lengthened with extension cords, and their
+// connectors are thicker than the channel: a source's cableNode may list
+// where they fall, `connectors: { first, every, length }` (mm along the
+// channel from the node: the first connector starts at `first`, the next
+// ones `every` further, each `length` long — the USB-C hub's 300 mm cable
+// and 900 mm extensions). Each one that starts before the channel's end
+// gets a CABLE_CHANNEL_CONNECTOR pocket, CONNECTOR_POCKET long and wide,
+// centred on the connector and straight (a connector does not bend): along
+// the chord of its stretch of the channel, so on a bend the cable still
+// enters it at both ends. Near the end it is moved back to end with the
+// channel (past it the connector lies in the target).
 // ============================================================================
 Elements.register((() => {
   // Resolves a source's own `cableTarget` string into the list of
@@ -104,7 +116,7 @@ Elements.register((() => {
       const sourceDir = embeddableLocalDirToWorld(variant.cableNode.dir, instance, p);
       const n = variant.cableNode;
       const startDepth = n.depth != null ? { depth: n.depth, depthAnchor: n.depthAnchor || 'bottom', rampLength: n.rampLength } : null;
-      requests.push({ source: { x: sourcePt.x, y: sourcePt.y, dir: sourceDir }, targets, width, layer, owner: { key, index }, cableTarget: instance.cableTarget, startDepth });
+      requests.push({ source: { x: sourcePt.x, y: sourcePt.y, dir: sourceDir }, targets, width, layer, owner: { key, index }, cableTarget: instance.cableTarget, startDepth, connectors: n.connectors || null });
     });
   }
 
@@ -115,6 +127,7 @@ Elements.register((() => {
   // channels themselves.
   const DIP_SLOPE = 0.15;  // mm of depth per mm along (~8.5 deg)
   const DIP_MARGIN = 1;    // mm, beyond the channel's own half width
+  const CONNECTOR_POCKET = { length: 75, width: 13 }; // mm; its depth is the layer's
 
   const NOT_OBSTACLE = new Set(['OUTLINE', 'PHYSICAL', 'PHYSICAL_BELOW', 'OUTLET_BLOCK_TOP', 'DIMENSIONS', 'CABLE_CHANNEL_4', 'CABLE_CHANNEL_5_5']);
   function isObstacleLayer(layer){
@@ -158,11 +171,33 @@ Elements.register((() => {
       for (const dip of dipsOf(routed[i].path, r, crossings, crossingDepths)) {
         out.push({ contour: dip.contour, layer: 'CABLE_CHANNEL_DIP', source: r.owner, dip: dip.dip });
       }
+      for (const contour of connectorPockets(routed[i].path, r.connectors)) {
+        out.push({ contour, layer: 'CABLE_CHANNEL_CONNECTOR', source: r.owner });
+      }
       if (r.startDepth) out.push({
         contour: routed[i].contour, layer: 'CABLE_CHANNEL_RAMP', source: r.owner,
         ramp: { path: routed[i].path, width: r.width, start: r.startDepth, channelLayer: r.layer },
       });
     });
+    return out;
+  }
+
+  // ---------- pockets for the connectors along a channel ----------
+
+  function connectorPockets(path, connectors){
+    if (!connectors || !(connectors.every > 0) || !path || path.length < 2) return [];
+    const C = withLength(path), total = C[C.length - 1].s;
+    const L = CONNECTOR_POCKET.length, hw = CONNECTOR_POCKET.width / 2;
+    const out = [];
+    for (let at = connectors.first; at < total; at += connectors.every) {
+      const from = Math.max(0, Math.min(at + connectors.length / 2 - L / 2, total - L));
+      const a = pointAt(C, from), b = pointAt(C, Math.min(total, from + L));
+      const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy);
+      if (l < 1e-6) continue;
+      const ux = dx / l, uy = dy / l, cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+      const corner = (t, n) => ({ x: cx + ux * t - uy * n, y: cy + uy * t + ux * n, bulge: 0 });
+      out.push([corner(-L / 2, hw), corner(L / 2, hw), corner(L / 2, -hw), corner(-L / 2, -hw)]);
+    }
     return out;
   }
 

@@ -88,7 +88,7 @@ const Validate = (() => {
   // 4usb hub's pocket) counts as a bottom pocket of unknown depth.
   // (a channel's dip under a groove counts with its channel: the depth is
   // the entry's own, see the dip check below)
-  const CHANNEL_LAYERS = new Set(['CABLE_CHANNEL_4', 'CABLE_CHANNEL_5_5', 'CABLE_CHANNEL_DIP']);
+  const CHANNEL_LAYERS = new Set(['CABLE_CHANNEL_4', 'CABLE_CHANNEL_5_5', 'CABLE_CHANNEL_DIP', 'CABLE_CHANNEL_CONNECTOR']);
   function cutOf(layer, thickness){
     const def = Layers.get(layer);
     if (!def || def.cnc || layer === 'OUTLINE' || layer === 'DIMENSIONS') return null;

@@ -224,6 +224,10 @@ in which direction it leaves).
   also cuts a slope from that depth up to the channel's own (CNC-only layer `CABLE_CHANNEL_RAMP`,
   default slope 1:5), entering from the element's own pocket — the pocket must be at least that
   deep around the node (the USB-C hub: `depth: -1, depthAnchor: 'center'`).
+- Connectors along a channel (a cable lengthened with extension cords): `cableNode: { ...,
+  connectors: { first, every, length } }` (mm from the node along the channel). Each connector
+  that starts before the channel's end gets a straight 75×13 pocket (layer
+  `CABLE_CHANNEL_CONNECTOR`, 7 mm deep), centred on it. The USB-C hub: 300 / 960 / 60.
 - All channels are laid out together by `ChannelRouter`
   (`js/core/channel-router.js`): around every feature milled from the
   underside or cut through (a new element's layers count automatically,

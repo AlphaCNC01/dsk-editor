@@ -260,6 +260,13 @@ const Layers = (() => {
     style: { stroke: '#e0a84a', fillOpacity: 0.15, strokeWidth: 1.5, dashed: true },
     machining: { side: 'bottom', depth: 5.5, depthAnchor: 'bottom', millType: 'pocket', entry: 'zigzag' } },
 
+  // pocket for a cable connector along a channel (the USB-C hub's cable
+  // and its extensions, cableNode.connectors, see
+  // js/elements/logic/cable-channels.js): 12x6 connectors, 75x13 pocket
+  CABLE_CHANNEL_CONNECTOR: { name: 'CABLE_CHANNEL_CONNECTOR', color: 4,
+    style: { stroke: '#e0a84a', fillOpacity: 0.3, strokeWidth: 1, dashed: true },
+    machining: { side: 'bottom', depth: 7, depthAnchor: 'bottom', millType: 'pocket', entry: 'spiral' } },
+
   // sloped start of a channel that leaves its source deeper than the
   // channel itself (cableNode.depth, see js/elements/logic/cable-channels.js)
   CABLE_CHANNEL_RAMP: { name: 'CABLE_CHANNEL_RAMP', color: 4, cnc: true,
