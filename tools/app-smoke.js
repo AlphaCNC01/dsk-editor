@@ -304,6 +304,11 @@ const project = (values = {}, instances = {}) => ({ ...BASE, values: { ...BASE.v
     check('a new pull-out starts as the 610 mm drawer',
       await ev(`[...document.querySelectorAll('select[data-field="type"]')].filter(s => [...s.options].some(o => o.value === 'drawer610')).pop().value`) === 'drawer610');
 
+    const unlike = await json(`Project.FIELDS.filter(f => f.options).filter(f => {
+      const a = [...document.getElementById(f.id).options].map(o => o.value).sort(), b = [...f.options()].sort();
+      return JSON.stringify(a) !== JSON.stringify(b); }).map(f => f.id)`);
+    check('every select offers what Project.FIELDS lists', !unlike.length, unlike);
+
     check('no page errors', !page.errors.length, page.errors);
   } finally {
     await page.close();

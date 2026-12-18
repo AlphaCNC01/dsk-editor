@@ -281,7 +281,7 @@ function registerSimpleEmbeddable({ id, paramsKey, variants, defaultVariant, par
 // stores data, and a separate logic file registers the element's own
 // buildContours reading Elements.def(id) (the underframe works this way).
 // `ui` lets the app create the element's UI section by itself when
-// js/ui/element-managers.js has no hand-written manager for its paramsKey.
+// js/ui/element-managers.js has no line for its paramsKey in SECTIONS.
 // ============================================================================
 function defineElement(def){
   if (!def || !def.id || !def.variants) throw new Error('defineElement: id and variants are required');

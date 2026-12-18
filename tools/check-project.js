@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // ============================================================================
-// check-project — opens projects in the real app (index.html, headless
-// Chrome/Edge) and prints what the layout checks (js/core/validate.js)
+// check-project — takes projects through the app's own code (in Node; the
+// real page in headless Chrome/Edge only for --png) and prints what the layout checks (js/core/validate.js)
 // find: the same list as the "⚠ N" badge in the editor. Accepts the
 // editor's own project files, deskos.ru configurator exports and saved ERP
 // order cards, exactly like "Загрузить".
@@ -21,7 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const { openPage } = require('./lib/browser');
-const { ROOT } = require('./lib/load-app');
+const { ROOT, loadHeadless } = require('./lib/load-app');
 
 const ORDERS_DIR = path.resolve(ROOT, '..', 'дубовые столешницы JDK');
 
@@ -55,15 +55,16 @@ function collect(p, out){
 const files = [];
 for (const p of inputs) collect(path.resolve(p), files);
 
-// Runs in the page: load one file the way "Загрузить" does, check it.
-const PAGE_CHECK = (text, opts) => {
+// Runs in the app: load one file the way "Загрузить" does, check it.
+const CHECK = (text, opts) => {
   const parsed = ConfiguratorImport.parseText(text, { pickTable: () => opts.table - 1 });
   if (!parsed) throw new Error('пустой выбор стола');
-  UI.applyProjectData(parsed.data);
-  const p = UI.readParams();
-  const issues = Validate.run(p, { frameArticle: document.getElementById('frameArticle').value, changes: UI.drawingChanges(), gcode: opts.gcode });
+  if (typeof UI !== 'undefined') UI.applyProjectData(parsed.data); // the picture
+  const project = Project.load(parsed.data), p = Project.params(project);
+  const changes = parsed.data.drawn && { at: parsed.data.drawn.at, list: DrawingStamp.compare(parsed.data.drawn, DrawingStamp.of(Drawing.build(p, true))) };
+  const issues = Validate.run(p, { frameArticle: project.values.frameArticle, changes, gcode: opts.gcode });
   return {
-    order: document.getElementById('orderNumber').value,
+    order: project.values.orderNumber,
     importWarnings: parsed.warnings || [],
     issues,
     describe: opts.describe ? Validate.describe(p) : null,
@@ -82,18 +83,19 @@ const PAGE_MARK = (issues, H) => {
 };
 
 (async () => {
-  const page = await openPage(path.join(ROOT, 'index.html'), { wait: 2500 });
+  const page = flags.png ? await openPage(path.join(ROOT, 'index.html'), { wait: 2500 }) : null;
+  const app = page ? null : loadHeadless();
   let failed = 0;
   const results = [];
   try {
-    await page.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
+    if (page) await page.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
     if (flags.png) fs.mkdirSync(flags.png, { recursive: true });
     for (const file of files) {
       const rel = path.relative(process.cwd(), file);
       let res;
       try {
         const text = fs.readFileSync(file, 'utf8');
-        res = await page.evaluate(`(${PAGE_CHECK})(${JSON.stringify(text)}, ${JSON.stringify(flags)})`);
+        res = page ? await page.evaluate(`(${CHECK})(${JSON.stringify(text)}, ${JSON.stringify(flags)})`) : app.call(CHECK, text, flags);
       } catch (err) {
         failed++;
         results.push({ file: rel, error: err.message });
@@ -121,12 +123,12 @@ const PAGE_MARK = (issues, H) => {
       if (res.describe) for (const line of res.describe) console.log('    ' + line);
       if (res.png) console.log(`  картинка: ${res.png}`);
     }
-    if (page.errors.length) {
+    if (page && page.errors.length) {
       failed++;
       if (!flags.json) console.log('Ошибки страницы:\n  ' + page.errors.join('\n  '));
     }
   } finally {
-    await page.close();
+    if (page) await page.close();
   }
   if (flags.json) console.log(JSON.stringify(results, null, 1));
   else if (files.length > 1) {

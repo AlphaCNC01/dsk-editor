@@ -15,7 +15,8 @@ Logic lives elsewhere:
 | `defineElement`, placement (anchor + inset, rotation, mirror) | `js/core/elements.js` |
 | file format writer + registration of data files | `js/core/element-file.js` |
 | tabletop outline, underframe placement, cable channels | `js/elements/logic/` |
-| UI sections with computed defaults, cable-channel sources | `js/ui/element-managers.js` |
+| Default places that depend on other things | `js/elements/logic/placement.js` |
+| Titles of those sections, cable-channel sources | `js/ui/element-managers.js` |
 
 ## Data file
 
@@ -84,8 +85,8 @@ shape with that `name` — so a parameter can move shapes (`x`, `y`) or resize
 them (`w`, `h`, `d`; a rect grows about its centre). The app shows one number
 field per parameter in the element's section (empty = default) and stores
 the values in the project. A default that depends on the tabletop goes into
-`paramDefaults` of a hand-written manager (the light's length in
-`js/ui/element-managers.js`). A parameter with `variants: ['circle']` belongs to those
+`paramDefaults` of its rule in `js/elements/logic/placement.js` (the light's
+length). A parameter with `variants: ['circle']` belongs to those
 variants only: its field is shown just for them, and its shapes are looked
 for just there (the through cutout's diameter vs. width and depth). With `dimension: true` the drawing dimensions the
 first driven shape along that field (the light's length). The editor and the
@@ -134,9 +135,9 @@ moves the end legs, turns and mirrors it (see the variant's notes).
    - simple defaults (fixed anchor/inset) → a `ui` block in the data file, nothing else
      (`ui.choices` adds selects for data that isn't geometry, e.g. the outlet block's colour);
    - defaults computed from other params (follow the underframe, a tray, ...),
-     a custom type selector or a cable-channel source → a hand-written
-     `UI.createEmbeddableManager` in `js/ui/element-managers.js` plus its line in
-     `UI.ELEMENT_MANAGERS` (a hand-written manager wins over `ui`).
+     a custom type selector or a cable-channel source → a rule in `RULES` of
+     `js/elements/logic/placement.js` (defaults) and a line in `SECTIONS` of
+     `js/ui/element-managers.js` (titles, selects) instead of `ui`.
    Sections appear in the order of the data files in `index.html`.
 4. Check: `node tools/check-elements.js` (validates every variant).
 
@@ -213,12 +214,12 @@ in which direction it leaves). A source with several cables lists them in
 `cableNodes: [{x, y, dir}, ...]` instead: one channel from each, all to the
 instance's one target (the JetDesk pult's three cables).
 
-- Target: `resolveCableTargets` in `js/elements/logic/cable-channels.js`
-  understands `'tslot:<n>'` and `'smallPocket:<n>'` / `'bigPocket:<n>'` and
-  returns every node the channel may end at (a T-slot's two entries, a
-  pocket's four sides); a new target kind needs one more branch there.
-- Source: a hand-written manager with `cableTargetLabel` (see `chargerMgr`,
-  `pultMgr` in `js/ui/element-managers.js`) and one `collectRequests(...)`
+- Target: the kinds and their numbering (`'tslot:<n>'`, `'smallPocket:<n>'`,
+  `'bigPocket:<n>'`) are in `js/core/cable-targets.js`; `resolveCableTargets` in
+  `js/elements/logic/cable-channels.js` returns every node the channel may end
+  at (a T-slot's two entries, a pocket's four sides). A new kind needs both.
+- Source: a line with `cableTargetLabel` in `SECTIONS` (see `chargers`,
+  `pults` in `js/ui/element-managers.js`) and one `collectRequests(...)`
   line in `buildContours` of `cable-channels.js` (channel width and layer).
 - If the chosen target no longer exists, the channel is skipped (no fallback).
 - The light's channels have no target to pick: from each light (its groove's end nearer the

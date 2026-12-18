@@ -19,7 +19,7 @@
 // Bottom of the strip the underframe is centred in: 0, or the corner cut's
 // depth on a corner tabletop (see tabletopCornerCut in tabletop.js). The
 // frame's centre line is then (underframeBaseY + H) / 2 + underframeInsetV;
-// the big cable pocket follows it (element-managers.js).
+// the big cable pocket follows it (placement.js).
 function underframeBaseY(p){
   const cut = typeof tabletopCornerCut === 'function' ? tabletopCornerCut(p) : null;
   return cut ? cut.d : 0;
@@ -159,30 +159,3 @@ Elements.register((() => {
 
   return { id: 'underframe', buildContours, checkWidth, cornerGeometry, get VARIANTS(){ return variants(); } };
 })(), { after: 'tabletopOutline' });
-
-// The underframe type <select> is static markup in index.html apart from
-// its options, which are generated here from the variants' sku/label, so a
-// new underframe size only needs adding to the data file. "Нет подстолья"
-// stays static (it isn't a variant). Runs at load time, before
-// app-render.js reads the select on first render.
-// Default underframe on a fresh (never loaded) project: must be a variant key.
-const UNDERFRAME_DEFAULT_TYPE = 'Rival-Home';
-
-(function populateUnderframeTypeOptions(){
-  const select = document.getElementById('underframeType');
-  if (!select) return;
-  const variants = Elements.def('underframe').variants;
-  const previousValue = select.value; // 'none', the only static option
-  for (const key of Object.keys(variants)) {
-    if (select.querySelector(`option[value="${key}"]`)) continue; // don't duplicate on re-run
-    const v = variants[key];
-    const option = document.createElement('option');
-    option.value = key;
-    option.textContent = v.sku && v.label ? `${v.sku} — ${v.label}` : (v.label || v.sku || key);
-    // Retired (hidden) variant: not offered in the list, but a project
-    // that has it still selects and shows it.
-    option.hidden = !!v.hidden;
-    select.appendChild(option);
-  }
-  select.value = (previousValue && previousValue !== 'none') ? previousValue : UNDERFRAME_DEFAULT_TYPE;
-})();

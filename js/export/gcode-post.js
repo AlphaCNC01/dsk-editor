@@ -18,17 +18,22 @@
 const GCodePost = (() => {
 
   const DEC = 3; // matches the shop's own reference files' own precision
-  function fmt(n){ return Geo.cleanRound(n, DEC).toFixed(DEC); }
+  // Rounded twice: a value that is exactly half a thousandth, give or take
+  // the noise of floating point, always goes the same way.
+  function fmt(n){ return Geo.cleanRound(Math.round(n * 1e5) / 1e5, DEC).toFixed(DEC); }
 
   // Formats one move's axis words, omitting any axis that has not changed
   // since the last emitted point. `state` tracks the last emitted value
-  // per axis across the whole file (raw values, compared with a 1e-6
-  // tolerance).
+  // per axis across the whole file (compared as printed).
   function axisWords(m, state){
     let s = '';
-    if (m.x !== undefined && (state.x === null || Math.abs(m.x - state.x) > 1e-6)) { s += 'X' + fmt(m.x); state.x = m.x; }
-    if (m.y !== undefined && (state.y === null || Math.abs(m.y - state.y) > 1e-6)) { s += 'Y' + fmt(m.y); state.y = m.y; }
-    if (m.z !== undefined && (state.z === null || Math.abs(m.z - state.z) > 1e-6)) { s += 'Z' + fmt(m.z); state.z = m.z; }
+    for (const axis of ['x', 'y', 'z']) {
+      if (m[axis] === undefined) continue;
+      const word = fmt(m[axis]);
+      if (word === state[axis]) continue;
+      s += axis.toUpperCase() + word;
+      state[axis] = word;
+    }
     return s;
   }
 
@@ -44,7 +49,7 @@ const GCodePost = (() => {
     lines.push('G17');
     lines.push('G0Z' + fmt(safeZ));
     lines.push('G0X' + fmt(0) + 'Y' + fmt(0) + 'S' + rpm + 'M3');
-    state.x = 0; state.y = 0;
+    state.x = state.y = fmt(0);
 
     for (const m of moves){
       if (m.t === 'rapid') {
@@ -56,7 +61,7 @@ const GCodePost = (() => {
       // G2/G3 only in the XY plane on this machine (a helical arc with a
       // Z change does not run correctly) — anything that changes Z must be
       // a G1 line. Fail loudly rather than write a program that cuts wrong.
-      if (m.t === 'arc' && m.z !== undefined && state.z !== null && Math.abs(m.z - state.z) > 1e-6) {
+      if (m.t === 'arc' && m.z !== undefined && state.z !== null && fmt(m.z) !== state.z) {
         throw new Error('G2/G3 with a Z change is not supported; use G1 segments');
       }
       let words = axisWords(m, state);

@@ -64,7 +64,7 @@ const ConfiguratorImport = (() => {
   const THICKNESS_OPTIONS = [30, 40];
 
   // Radius used for imported wire notches (the configurator has no field
-  // for it); same as the notch list's own default in element-managers.js.
+  // for it); same as the notch list's own default in placement.js.
   const TOP_NOTCH_RADIUS = 5;
 
   // Plain configurator JSON only knows the site's frame model, not the frame

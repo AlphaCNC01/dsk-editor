@@ -201,7 +201,7 @@
   }
 
   function createEmbeddableManager(cfg) {
-    const { key, label, cableTargetLabel = null, cableTargetWhen = null, addLabel, dimensionsDefault = true, typeDefaults = null } = cfg;
+    const { key, label, cableTargetLabel = null, cableTargetWhen = null, addLabel } = cfg;
     // Type selector: an explicit cfg.typeSelector always wins (custom
     // labels, e.g. the tray's "Лоток 60 см"). Otherwise, if the element
     // registered under this `key` (registerSimpleEmbeddable's paramsKey)
@@ -212,13 +212,10 @@
     const element = Elements.all().find(e => e.paramsKey === key);
     // Instance parameters (the element's `params`, see Shapes.applyParams):
     // one number field each; empty = the parameter's default.
-    const params = cfg.params || (element && element.params) || [];
-    // cfg.paramDefaults: { key: (inst, p) => number } replaces a parameter's
-    // fixed default with a live one, like a function-valued inset.
+    const params = (element && element.params) || [];
     // A parameter with `variants` belongs to those variants only (the
     // circular cutout's diameter, the rectangular one's width).
     const paramsFor = (inst) => params.filter(prm => !prm.variants || prm.variants.includes(inst.type || (element && element.defaultVariant)));
-    const paramDefault = (prm, inst, p) => evalVal((cfg.paramDefaults || {})[prm.key] ?? prm.default, inst, p);
     // Instance data that doesn't change the geometry (the outlet block's
     // colour): one select each, [{ key, label, options: [{ value, text }] }].
     // Starts on '' ("not set").
@@ -226,7 +223,7 @@
     let typeSelector = cfg.typeSelector || null;
     if (!typeSelector && element && element.VARIANTS && Object.keys(element.VARIANTS).length > 1) {
       typeSelector = {
-        label: 'Тип',
+        label: cfg.typeLabel || 'Тип',
         options: Object.keys(element.VARIANTS).map(k => {
           const v = element.VARIANTS[k];
           return { value: k, text: v.sku && v.label ? `${v.sku} — ${v.label}` : (v.label || v.sku || k), hidden: !!v.hidden };
@@ -236,29 +233,15 @@
     // Every element's UI section is auto-created from `key`+`label` — see
     // ensureElementSection — so there's no hand-written HTML to keep in
     // sync when adding a new element, and the panel's own visible order
-    // is simply the order createEmbeddableManager is called in.
+    // is set at the end of element-managers.js.
     const { containerId, addBtnId } = ensureElementSection(key, label, addLabel || `Добавить: ${label}`);
     const container = containerId, btn = addBtnId;
-    // Defaults are kept as-is (raw) here since a value may be a function
-    // (evaluated lazily per-instance, per-render — see evalVal) rather
-    // than a plain literal.
     // Parts the element lets each instance change on its own: a pocket
     // turned apart from the rest (`pocketLayers`, the wireless charger)
     // and the engraving on the face, which can be switched off.
     const hasPocketRotation = !!(element && element.pocketLayers && element.pocketLayers.length);
     const hasEngraving = !!(element && element.VARIANTS && Object.values(element.VARIANTS)
       .some(v => (v.parts || []).some(pt => pt.layer === 'ENGRAVING')));
-    const rawDefaults = {
-      rotation: 0, mirror: 'none',
-      ...(hasPocketRotation ? { pocketRotation: 0 } : {}),
-      ...(hasEngraving ? { engraving: true } : {}),
-      ...Object.fromEntries(choices.map(c => [c.key, ''])), ...cfg.defaults,
-    };
-    // New instances start on the element's own defaultVariant, so the
-    // select shows what the geometry actually draws.
-    if (typeSelector && rawDefaults.type === undefined && element && element.defaultVariant) {
-      rawDefaults.type = element.defaultVariant;
-    }
     // Retired variants (`hidden: true` on the variant or on the option) are
     // left out of the select, so new instances can't pick them — but a row
     // whose instance already uses one (an old project) still lists it, so
@@ -266,40 +249,12 @@
     const visibleOptions = (inst) => typeSelector.options.filter(o => !o.hidden || o.value === inst.type);
     const showTypeSelector = typeSelector && typeSelector.options.filter(o => !o.hidden).length > 1;
 
-    // Resolves a default value that may be a plain literal or a function
-    // of (inst, p) — insetX/insetY/anchor can all be given either way.
-    const evalVal = (val, inst, p) => typeof val === 'function' ? val(inst, p) : val;
-
-    // Resolves the defaults for one instance's own `type`: the shared
-    // rawDefaults, with anything present in typeDefaults[type] layered
-    // on top — e.g. cablePocket's two sizes each declare their own
-    // anchor/insetX/insetY as one flat object per type, instead of a
-    // single function per field with a type check baked inside (which
-    // gets harder to read the moment a third type shows up). Elements
-    // with no typeDefaults at all (most of them) just get rawDefaults
-    // back unchanged.
-    function defaultsForType(type){
-      if (!typeDefaults || !typeDefaults[type]) return rawDefaults;
-      return { ...rawDefaults, ...typeDefaults[type] };
-    }
-
     const mgr = UI.createInstanceListManager({
       containerId: container,
       addBtnId: btn,
       itemLabel: label,
-      dimensionsDefault,
-      // insetX/insetY are always started at null (empty) for a new
-      // instance. `anchor` CAN be given as a function (or, via typeDefaults, a
-      // different literal per type) too — unlike insetX/insetY, which
-      // stay null until the person actually sets them and are evaluated
-      // live on every render (so they track a changing default, like the
-      // underframe's own position), `anchor` has no "placeholder"
-      // concept in the UI, so it's resolved ONCE here at creation time
-      // instead, using whatever `type` default is already set.
-      defaults: () => {
-        const d = defaultsForType(rawDefaults.type);
-        return { ...d, anchor: evalVal(d.anchor, d, {}), insetX: null, insetY: null };
-      },
+      dimensionsDefault: Placement.dimensionsDefault(key),
+      defaults: () => Placement.newItem(key),
       onChange: () => UI.render(),
       onFieldChange: () => UI.debouncedRender(),
       // Shift+click on an anchor-grid cell: switch the anchor and rewrite
@@ -309,9 +264,9 @@
       // code sees (empty inset = live default), so blank fields work too.
       onAnchorShiftClick: (inst, newAnchor) => {
         const p = UI.readParams();
-        const d = defaultsForType(inst.type);
-        const curX = inst.insetX != null ? inst.insetX : evalVal(d.insetX, inst, p);
-        const curY = inst.insetY != null ? inst.insetY : evalVal(d.insetY, inst, p);
+        const d = Placement.blanks(key, inst, p, mgr.items.indexOf(inst));
+        const curX = inst.insetX != null ? inst.insetX : d.insetX;
+        const curY = inst.insetY != null ? inst.insetY : d.insetY;
         const bounds = { minX: 0, minY: 0, maxX: p.W, maxY: p.H };
         const point = Elements.resolveInset(inst.anchor, curX, curY, bounds);
         Object.assign(inst, { anchor: newAnchor }, Elements.insetsForPoint(newAnchor, point, bounds));
@@ -326,10 +281,10 @@
       // silently move it — they stay null (still showing this type's own
       // live placeholder default) unless the person had already
       // overridden them, in which case that override is preserved.
-      onTypeChange: typeDefaults ? (inst) => {
-        const d = defaultsForType(inst.type);
-        if (d.anchor !== undefined) inst.anchor = evalVal(d.anchor, d, {});
-      } : null,
+      onTypeChange: (inst) => {
+        const own = Placement.anchorFor(key, inst.type);
+        if (own !== Placement.anchorFor(key, null)) inst.anchor = own;
+      },
       rowHtml: (inst, idx) => {
         let html = '';
         if (showTypeSelector || (typeSelector && visibleOptions(inst).length > 1)) {
@@ -394,39 +349,15 @@
         const inst = mgr.items[idx];
         if (!inst) return;
 
-        const d = defaultsForType(inst.type);
-        const defX = evalVal(d.insetX, inst, p);
-        const defY = evalVal(d.insetY, inst, p);
-
-        const inpX = row.querySelector('input[data-field="insetX"]');
-        if (inpX && defX != null) inpX.placeholder = defX;
-
-        const inpY = row.querySelector('input[data-field="insetY"]');
-        if (inpY && defY != null) inpY.placeholder = defY;
-
-        for (const prm of params) {
-          const inp = row.querySelector(`input[data-field="${prm.key}"]`);
-          if (inp) inp.placeholder = paramDefault(prm, inst, p);
+        // a blank field shows what it stands for now
+        for (const [field, value] of Object.entries(Placement.blanks(key, inst, p, idx))) {
+          const input = row.querySelector(`input[data-field="${field}"]`);
+          if (input && value != null) input.placeholder = value;
         }
       });
 
       updateCableTargetOptions(container, mgr.items, p);
     };
-
-    // Hands the geometry code a plain array with every instance's own
-    // defaults already resolved (insetX/insetY filled in from
-    // defaultsForType wherever the person left them empty) — the rest of
-    // the app only ever deals in concrete numbers, never null-or-default.
-    mgr.resolveItems = (p) => mgr.items.map(it => {
-      const d = defaultsForType(it.type);
-      const out = {
-        ...it,
-        insetX: it.insetX != null ? it.insetX : evalVal(d.insetX, it, p),
-        insetY: it.insetY != null ? it.insetY : evalVal(d.insetY, it, p)
-      };
-      for (const prm of params) if (out[prm.key] == null) out[prm.key] = paramDefault(prm, it, p);
-      return out;
-    });
 
     return mgr;
   }

@@ -35,7 +35,7 @@
       <div class="field" style="margin-bottom:10px;">
         <label>Номер заказа</label>
         <div id="orderSplit">
-          <input type="text" id="orderNumber" value="DSK">
+          <input type="text" id="orderNumber">
           <button id="historyMenuToggle" type="button" title="Проекты из папки заказов" aria-haspopup="true" aria-expanded="false">
             <svg viewBox="0 0 24 24"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l4 2"/></svg>
             <span class="history-toggle-caret">▾</span>
@@ -50,7 +50,7 @@
       <div class="toggle-row" style="margin-bottom:12px;">
         <span>Показать размерные линии</span>
         <label class="switch">
-          <input type="checkbox" id="dimensionsOn" checked>
+          <input type="checkbox" id="dimensionsOn">
           <span class="track"></span>
         </label>
       </div>
@@ -125,28 +125,28 @@
       <div class="row2">
         <div class="field">
           <label>Ширина <span class="unit">мм</span></label>
-          <input type="number" id="rectW" value="1500" min="1" step="1">
+          <input type="number" id="rectW" min="1" step="1">
         </div>
         <div class="field">
           <label>Высота <span class="unit">мм</span></label>
-          <input type="number" id="rectH" value="700" min="1" step="1">
+          <input type="number" id="rectH" min="1" step="1">
         </div>
       </div>
       <div class="field">
         <label>Толщина <span class="unit">мм</span></label>
         <select id="rectThickness">
-          <option value="30" selected>30</option>
+          <option value="30">30</option>
           <option value="40">40</option>
         </select>
       </div>
 	  <div class="row2">
         <div class="field">
           <label>Скругление верх<span class="unit">мм</span></label>
-          <input type="number" id="rTop" value="5" min="0" step="1">
+          <input type="number" id="rTop" min="0" step="1">
         </div>
         <div class="field">
           <label>Скругление низ<span class="unit">мм</span></label>
-          <input type="number" id="rBottom" value="50" min="0" step="1">
+          <input type="number" id="rBottom" min="0" step="1">
         </div>
 	  </div>
     </fieldset>
@@ -160,7 +160,7 @@
         <label>Форма столешницы</label>
         <select id="tabletopShape">
           <option value="rect">Прямоугольная</option>
-          <option value="ergo" selected>С эрго-вырезом</option>
+          <option value="ergo">С эрго-вырезом</option>
           <option value="corner">Угловая</option>
           <option value="trapezoid">Трапециевидная</option>
         </select>
@@ -171,21 +171,21 @@
         <div class="row2">
           <div class="field">
             <label>Ширина скоса <span class="unit">мм</span></label>
-            <input type="number" id="trapW" value="420" min="0" step="1">
+            <input type="number" id="trapW" min="0" step="1">
           </div>
           <div class="field">
             <label>Глубина скоса <span class="unit">мм</span></label>
-            <input type="number" id="trapD" value="140" min="0" step="1">
+            <input type="number" id="trapD" min="0" step="1">
           </div>
         </div>
         <div class="field">
           <label>Скругление углов скоса <span class="unit">мм</span></label>
-          <input type="number" id="trapR" value="50" min="0" step="1">
+          <input type="number" id="trapR" min="0" step="1">
         </div>
         <div class="toggle-row" style="margin-top:12px;">
           <span>Эрго-вырез спереди</span>
           <label class="switch">
-            <input type="checkbox" id="trapNotchOn" checked>
+            <input type="checkbox" id="trapNotchOn">
             <span class="track"></span>
           </label>
         </div>
@@ -194,22 +194,22 @@
         <div class="row2">
           <div class="field">
             <label>Ширина низа <span class="unit">мм</span></label>
-            <input type="number" id="notchBottom" value="680" min="0" step="1">
+            <input type="number" id="notchBottom" min="0" step="1">
           </div>
           <div class="field">
             <label>Ширина верха <span class="unit">мм</span></label>
-            <input type="number" id="notchTop" value="570" min="0" step="1">
+            <input type="number" id="notchTop" min="0" step="1">
           </div>
         </div>
         <div class="row2">
           <div class="field">
             <label>Высота выреза <span class="unit">мм</span></label>
-            <input type="number" id="notchH" value="50" min="0" step="1">
+            <input type="number" id="notchH" min="0" step="1">
           </div>
           <!-- From the centre of the front edge: + to the right, − to the left. -->
           <div class="field">
             <label>Смещение по X <span class="unit">мм</span></label>
-            <input type="number" id="notchShift" value="0" step="1">
+            <input type="number" id="notchShift" step="1">
           </div>
         </div>
       </div>
@@ -225,17 +225,17 @@
         <div class="row2">
           <div class="field">
             <label>Ширина выреза <span class="unit">мм</span></label>
-            <input type="number" id="cornerW" value="1000" min="0" step="1">
+            <input type="number" id="cornerW" min="0" step="1">
           </div>
           <div class="field">
             <label>Глубина выреза <span class="unit">мм</span></label>
-            <input type="number" id="cornerD" value="300" min="0" step="1">
+            <input type="number" id="cornerD" min="0" step="1">
           </div>
         </div>
       </div>
       <div id="rNotchField" class="field" style="margin-top:12px;">
         <label>Скругление углов выреза <span class="unit">мм</span></label>
-        <input type="number" id="rNotch" value="50" min="0" step="1">
+        <input type="number" id="rNotch" min="0" step="1">
       </div>
       <div class="hint" id="shapeInfo"></div>
     </fieldset>
@@ -258,7 +258,7 @@
       <div id="underframeFields" style="margin-top:12px;">
         <div class="field">
           <label>Отступ от краёв <span class="unit">мм</span></label>
-          <input type="number" id="underframeInsetH" value="50" min="0" step="1">
+          <input type="number" id="underframeInsetH" min="0" step="1">
         </div>
         <!-- From the centre, signs as for an element anchored to it: X to
              the right, Y to the back. -->
@@ -266,11 +266,11 @@
           <!-- Not for corner frames: their two ends are set separately. -->
           <div id="underframeShiftField" class="field">
             <label>Смещение по X <span class="unit">мм</span></label>
-            <input type="number" id="underframeShift" value="0" step="1">
+            <input type="number" id="underframeShift" step="1">
           </div>
           <div class="field">
             <label>Смещение по Y <span class="unit">мм</span></label>
-            <input type="number" id="underframeInsetV" value="0" step="1">
+            <input type="number" id="underframeInsetV" step="1">
           </div>
         </div>
         <!-- Corner frames only (variant.corner): the side arm and how the
@@ -289,11 +289,11 @@
           <div class="row2">
             <div class="field">
               <label>Отступ бокового луча от переда <span class="unit">мм</span></label>
-              <input type="number" id="cornerFrameInsetFront" value="50" min="0" step="1">
+              <input type="number" id="cornerFrameInsetFront" min="0" step="1">
             </div>
             <div class="field">
               <label>Смещение бокового луча от торца <span class="unit">мм</span></label>
-              <input type="number" id="cornerFrameShift" value="0" step="1">
+              <input type="number" id="cornerFrameShift" step="1">
             </div>
           </div>
         </div>
@@ -341,6 +341,9 @@
 <!-- Element logic that reads the data files above -->
 <script defer src="js/elements/logic/underframe.js"></script>
 <script defer src="js/elements/logic/cable-channels.js"></script>
+<!-- Default places of the elements; a project's fields, loading, parameters -->
+<script defer src="js/elements/logic/placement.js"></script>
+<script defer src="js/core/project.js"></script>
 <!-- Layout checks (the badge in the preview's corner, tools/check-project.js) -->
 <script defer src="js/core/validate.js"></script>
 <!-- Render and export -->

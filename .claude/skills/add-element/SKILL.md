@@ -83,7 +83,8 @@ Ask all open questions in one message.
 - `id` camelCase, `paramsKey` its plural for the instance list (`usbHub` /
   `usbHubs`), `defaultVariant`, a `ui` block (`label`, `addLabel`,
   `defaults: { anchor, insetX, insetY }`) unless the UI section needs computed
-  defaults — then a hand-written manager in `js/ui/element-managers.js`
+  defaults — then a rule in `js/elements/logic/placement.js` and a line in
+  `SECTIONS` of `js/ui/element-managers.js`
   (GUIDE "Adding an element", step 3).
 - Sizes the user wants to set per placed instance (a spacing, the size of
   the part held): `params` (GUIDE "Instance parameters") — give the shapes
@@ -106,9 +107,8 @@ Ask all open questions in one message.
    sizes and machining. Check the element
    is not upside down or mirrored (Y up!) and `(0,0)` is where agreed.
 4. If the element changes how something is placed or routed (new `ui`
-   defaults, `cableNode`, a hand-written manager), also run
-   `node tools/app-fingerprint.js > <scratchpad>/fp.json` and check that its
-   `errors` list is empty.
+   defaults, `cableNode`, a rule in `placement.js`), also run `node tools/golden.js`:
+   only what was meant to change may differ.
 5. Show the user the sheet (path to the PNG) and list any assumptions made.
 
 ## 5. Changing an existing element

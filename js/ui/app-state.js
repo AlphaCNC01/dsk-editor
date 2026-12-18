@@ -231,18 +231,7 @@
         // render rather than blocking the app from opening at all.
       }
     }
-    // Blank default project: two control panels matching the default
-    // underframe (Rival Home -> RH60 pult), one anchored to the
-    // bottom-right corner and one to the bottom-left. Inset
-    // fields are left unset so both follow the underframe-linked default.
-    const pultEntry = UI.ELEMENT_MANAGERS.find(e => e.key === 'pults');
-    if (pultEntry) {
-      pultEntry.mgr.setItems([
-        { type: 'rivalHome', anchor: 'bottomRight' },
-        { type: 'rivalHome', anchor: 'bottomLeft' },
-      ]);
-    }
-    UI.render();
+    UI.applyProjectData(Project.blank());
     if (UI.setProjectLink) UI.setProjectLink(null);
   }
 

@@ -3,7 +3,7 @@
 // moves (see the Move shape in gcode-toolpath.js). See docs/gcode.md.
 // ============================================================================
 const GCodeArcs = (() => {
-  const { simplifyPolyline } = GCodeGeometry;
+  const { simplifyPolyline, TIE } = GCodeGeometry;
 
   // First choice is an arc on one of the known centres (the drawing's own
   // arcs, or the cavalier offset's): exact. Otherwise a free least-squares
@@ -68,7 +68,7 @@ const GCodeArcs = (() => {
     const r = (L * L / 4 + s * s) / (2 * aS);
     if (r > ARC_MAX_RADIUS) return null;
     const sweep = 2 * Math.asin(Math.min(1, L / (2 * r)));
-    if (aS > r || sweep > ARC_MAX_SWEEP) return null;
+    if (aS > r || sweep > ARC_MAX_SWEEP + TIE) return null;
     // Bulge to the left of travel (s > 0) means the centre is on the
     // right, i.e. a clockwise arc.
     const sg = s > 0 ? 1 : -1;
@@ -105,7 +105,7 @@ const GCodeArcs = (() => {
         if (sign === 0) { if (Math.abs(delta) < 1e-9) continue; sign = delta > 0 ? 1 : -1; } // duplicate vertices: skip
         if (delta * sign < -KNOWN_ARC_TOLERANCE / rho) break; // turned back
         cum += delta; ang = next;
-        if (Math.abs(cum) > ARC_MAX_SWEEP) break;
+        if (Math.abs(cum) > ARC_MAX_SWEEP + TIE) break;
         if (j >= i + 2) { bestJ = j; bestSweep = Math.abs(cum); }
       }
       if (bestJ < 0 || rho * (1 - Math.cos(bestSweep / 2)) < ARC_MIN_SAGITTA) continue;

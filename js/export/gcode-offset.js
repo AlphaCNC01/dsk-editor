@@ -4,7 +4,7 @@
 // rings, circles analytically. See docs/gcode.md.
 // ============================================================================
 const GCodeOffset = (() => {
-  const { ARC_SEGMENTS_PER_CIRCLE, bulgeCenter, ringIsCCW, reverseRing, startAtMinXY } = GCodeGeometry;
+  const { TIE, ARC_SEGMENTS_PER_CIRCLE, bulgeCenter, ringIsCCW, reverseRing, startAtMinXY } = GCodeGeometry;
 
   // millType (see layers.js):
   //   'outside' - offset OUTWARD by the tool radius (the enclosed shape comes
@@ -40,7 +40,7 @@ const GCodeOffset = (() => {
       if (!centers.some(q => Math.abs(q.x - c.x) < 1e-4 && Math.abs(q.y - c.y) < 1e-4)) centers.push(c);
       const th = 4 * Math.atan(v.bulge); // signed sweep
       const r = Math.hypot(w.x - v.x, w.y - v.y) / (2 * Math.sin(Math.abs(th) / 2));
-      const steps = Math.max(1, Math.ceil(Math.abs(th) / (2 * Math.PI / ARC_SEGMENTS_PER_CIRCLE)));
+      const steps = Math.max(1, Math.ceil(Math.abs(th) / (2 * Math.PI / ARC_SEGMENTS_PER_CIRCLE) - TIE));
       const a0 = Math.atan2(v.y - c.y, v.x - c.x);
       for (let k = 1; k < steps; k++){
         const a = a0 + th * k / steps;

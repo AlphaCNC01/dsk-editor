@@ -39,10 +39,12 @@ const PRECACHE = [
   "js/core/shapes.js",
   "js/core/geo.js",
   "js/core/layers.js",
+  "js/core/project.js",
   "js/core/routing.js",
   "js/core/channel-router.js",
   "js/core/validate.js",
   "js/elements/logic/cable-channels.js",
+  "js/elements/logic/placement.js",
   "js/elements/logic/tabletop.js",
   "js/elements/logic/underframe.js",
   // Element data files: kept in sync by tools/register-elements.js and the geometry editor.

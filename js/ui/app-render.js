@@ -1,7 +1,6 @@
 // ============================================================================
-// UI app: render loop — the fixed (non-list) form inputs, readParams
-// (collects the full params object, including every element manager's
-// resolved instances), render (rebuilds geometry and repaints the SVG
+// UI app: render loop — the fixed (non-list) form inputs, the project on
+// screen (its parameters come from Project.params, js/core/project.js), render (rebuilds geometry and repaints the SVG
 // preview), and the DXF/SVG/PNG export actions. See app-project.js for
 // save/load and the final event-wiring + first render() call.
 // ============================================================================
@@ -10,23 +9,32 @@
   const el = UI.el;
 
   // ---------- Fixed (non-list) inputs ----------
-  const inputs = {
-    orderNumber: el('orderNumber'),
-    rectW: el('rectW'), rectH: el('rectH'), rectThickness: el('rectThickness'),
-    rTop: el('rTop'), rBottom: el('rBottom'), rNotch: el('rNotch'),
-    tabletopShape: el('tabletopShape'),
-    notchH: el('notchH'), notchBottom: el('notchBottom'), notchTop: el('notchTop'), notchShift: el('notchShift'),
-    cornerSide: el('cornerSide'), cornerW: el('cornerW'), cornerD: el('cornerD'),
-    trapW: el('trapW'), trapD: el('trapD'), trapR: el('trapR'), trapNotchOn: el('trapNotchOn'),
-    underframeType: el('underframeType'),
-    underframeInsetH: el('underframeInsetH'), underframeInsetV: el('underframeInsetV'),
-    underframeShift: el('underframeShift'),
-    cornerFrameLayout: el('cornerFrameLayout'),
-    cornerFrameInsetFront: el('cornerFrameInsetFront'), cornerFrameShift: el('cornerFrameShift'),
-    dimensionsOn: el('dimensionsOn'),
-    woodTint: el('woodTint'), // order data only: saved with the project, not drawn
-    gcodePreviewOn: el('gcodePreviewOn'),
-  };
+  // The underframe's options: every variant in js/elements/underframe.js
+  // ("Нет подстолья" is in index.html). A retired (hidden) one isn't offered,
+  // but a project that has it still selects and shows it.
+  for (const [key, v] of Object.entries(Elements.def('underframe').variants)) {
+    const option = document.createElement('option');
+    option.value = key;
+    option.textContent = v.sku && v.label ? `${v.sku} — ${v.label}` : (v.label || v.sku || key);
+    option.hidden = !!v.hidden;
+    el('underframeType').appendChild(option);
+  }
+
+  // Every project field has an input with its id; what a new project starts
+  // with is in Project.FIELDS (js/core/project.js), not in index.html.
+  function writeFields(values){
+    for (const { id, type } of Project.FIELDS) {
+      if (type === 'bool') el(id).checked = values[id]; else el(id).value = values[id];
+    }
+  }
+  function readFields(){
+    return Object.fromEntries(Project.FIELDS.map(({ id, type }) => [id, type === 'bool' ? el(id).checked : el(id).value]));
+  }
+  writeFields(Project.blank().values);
+
+  // The inputs the drawing depends on, plus the preview's own switch.
+  const inputs = Object.fromEntries(Project.FIELDS.filter(f => !f.orderData || f.id === 'woodTint').map(f => [f.id, el(f.id)]));
+  inputs.gcodePreviewOn = el('gcodePreviewOn');
   const gcodeInfo = el('gcodeInfo');
   const notchFieldsWrap = el('notchFields');
   const cornerFieldsWrap = el('cornerFields');
@@ -48,72 +56,11 @@
     return cleaned || 'panel';
   }
 
-  // The ergo notch: the 'ergo' shape, or a trapezoid that has it ticked.
-  function ergoNotchOn(){
-    const shape = inputs.tabletopShape.value;
-    return shape === 'ergo' || (shape === 'trapezoid' && inputs.trapNotchOn.checked);
+  // The project on screen: the form's fields and the lists as entered.
+  function currentProject(){
+    return { values: readFields(), instances: Object.fromEntries(UI.ELEMENT_MANAGERS.map(({ key, mgr }) => [key, mgr.items])) };
   }
-
-  // The chosen underframe is a corner one (its own fields place it).
-  function isCornerFrame(){
-    const data = Elements.def('underframe').variants[inputs.underframeType.value];
-    return !!(data && data.corner);
-  }
-
-  function readParams(){
-    const underframeInsetH = parseFloat(inputs.underframeInsetH.value) || 0;
-
-    // Collect the plain (non-element) params first — everything an
-    // instance's own dynamic defaults (e.g. underframe-relative insets)
-    // might need to read.
-    const p = {
-      W: parseFloat(inputs.rectW.value) || 0,
-      H: parseFloat(inputs.rectH.value) || 0,
-      thickness: parseFloat(inputs.rectThickness.value) || 0,
-      rTop: parseFloat(inputs.rTop.value) || 0,
-      rBottom: parseFloat(inputs.rBottom.value) || 0,
-      rNotch: parseFloat(inputs.rNotch.value) || 0,
-      tabletopShape: inputs.tabletopShape.value,
-      notchOn: ergoNotchOn(),
-      notchH: parseFloat(inputs.notchH.value) || 0,
-      notchBottom: parseFloat(inputs.notchBottom.value) || 0,
-      notchTop: parseFloat(inputs.notchTop.value) || 0,
-      // The notch's centre to the right of the tabletop's (negative: left).
-      notchShift: ergoNotchOn() ? parseFloat(inputs.notchShift.value) || 0 : 0,
-      underframeType: inputs.underframeType.value,
-      underframeInsetH: underframeInsetH,
-      underframeInsetV: parseFloat(inputs.underframeInsetV.value) || 0,
-      // To the right; a corner frame or none has no such shift.
-      underframeShift: inputs.underframeType.value === 'none' || isCornerFrame() ? 0 : parseFloat(inputs.underframeShift.value) || 0,
-      cornerFrameLayout: inputs.cornerFrameLayout.value,
-      cornerFrameInsetFront: parseFloat(inputs.cornerFrameInsetFront.value) || 0,
-      cornerFrameShift: parseFloat(inputs.cornerFrameShift.value) || 0,
-      dimensionsOn: inputs.dimensionsOn.checked,
-    };
-    // Corner tabletop: { side, w, d } — the rectangle cut out of the front
-    // edge (see tabletopCornerCut in js/elements/logic/tabletop.js, which
-    // also drops one that doesn't fit). Same field the deskos.ru
-    // configurator's own export carries.
-    p.cornerCut = p.tabletopShape === 'corner' ? {
-      side: inputs.cornerSide.value === 'left' ? 'left' : 'right',
-      w: parseFloat(inputs.cornerW.value) || 0,
-      d: parseFloat(inputs.cornerD.value) || 0,
-    } : null;
-    // Trapezoid: the slanted cuts at the back corners (tabletopTrapCut).
-    p.trapCut = p.tabletopShape === 'trapezoid' ? {
-      w: parseFloat(inputs.trapW.value) || 0,
-      d: parseFloat(inputs.trapD.value) || 0,
-      r: parseFloat(inputs.trapR.value) || 0,
-    } : null;
-
-    // Now that `p` has every plain param, resolve each element's own
-    // instances against it — this is what turns a function-valued
-    // default (e.g. "220mm past the underframe's own edge") into a
-    // concrete number, ready for the geometry code to consume directly.
-    for (const { key, mgr } of UI.ELEMENT_MANAGERS) p[key] = mgr.resolveItems(p);
-
-    return p;
-  }
+  const readParams = () => Project.params(currentProject());
 
   // Mirrors the order number into the browser tab's title, but only when
   // it actually differs from the default ('DSK' — the value the empty
@@ -219,14 +166,15 @@
 
     // Show/hide the field groups that only make sense when their own
     // toggle is on (the shape's own fields, the underframe).
-    const shape = inputs.tabletopShape.value;
+    const { values } = currentProject();
+    const shape = values.tabletopShape, notchOn = Project.hasErgoNotch(values), cornerFrame = Project.isCornerFrame(values);
     trapFieldsWrap.style.display = shape === 'trapezoid' ? '' : 'none';
-    notchFieldsWrap.style.display = ergoNotchOn() ? '' : 'none';
+    notchFieldsWrap.style.display = notchOn ? '' : 'none';
     cornerFieldsWrap.style.display = shape === 'corner' ? '' : 'none';
-    rNotchField.style.display = shape === 'corner' || ergoNotchOn() ? '' : 'none';
+    rNotchField.style.display = shape === 'corner' || notchOn ? '' : 'none';
     underframeFieldsWrap.classList.toggle('disabled', inputs.underframeType.value === 'none');
-    cornerFrameFieldsWrap.style.display = isCornerFrame() ? '' : 'none';
-    underframeShiftField.style.display = isCornerFrame() ? 'none' : '';
+    cornerFrameFieldsWrap.style.display = cornerFrame ? '' : 'none';
+    underframeShiftField.style.display = cornerFrame ? 'none' : '';
 
     const p = readParams();
     updateThicknessBadge(p.thickness);
@@ -382,7 +330,7 @@
   }
 
   Object.assign(UI, {
-    inputs, sanitizeFilename, readParams, render, debouncedRender, onRender,
+    inputs, writeFields, currentProject, sanitizeFilename, readParams, render, debouncedRender, onRender,
     runExport, openExportMenu, closeExportMenu, toggleExportMenu,
   });
 })();

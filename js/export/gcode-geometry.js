@@ -12,6 +12,13 @@ const GCodeGeometry = (() => {
   // Tessellation density of arcs, segments per full circle.
   const ARC_SEGMENTS_PER_CIRCLE = 96;
 
+  // The last digits of sin, cos and atan2 differ between browser versions
+  // (and Node). A comparison that geometry makes exactly equal — a 90° corner
+  // against the 90° limit, two vertices equally far — must not hang on them,
+  // or the same project gives another program after a browser update: such
+  // comparisons allow for this much.
+  const TIE = 1e-9;
+
   // Centre of the arc from v to w, or null for a straight segment. For a
   // shallow CCW arc the centre lies to the left of the chord.
   function bulgeCenter(v, w){
@@ -65,7 +72,7 @@ const GCodeGeometry = (() => {
         const d = len < 1e-9
           ? Math.hypot(pts[k].x - a.x, pts[k].y - a.y)
           : Math.abs((pts[k].x - a.x) * dy - (pts[k].y - a.y) * dx) / len;
-        if (d > worst) { worst = d; wi = k; }
+        if (d > worst + TIE) { worst = d; wi = k; }
       }
       if (worst > tol) { keep[wi] = true; stack.push([lo, wi], [wi, hi]); }
     }
@@ -73,6 +80,6 @@ const GCodeGeometry = (() => {
   }
 
   return {
-    ARC_SEGMENTS_PER_CIRCLE, bulgeCenter, signedArea, ringIsCCW, reverseRing, startAtMinXY, simplifyPolyline,
+    TIE, ARC_SEGMENTS_PER_CIRCLE, bulgeCenter, signedArea, ringIsCCW, reverseRing, startAtMinXY, simplifyPolyline,
   };
 })();
