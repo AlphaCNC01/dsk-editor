@@ -53,8 +53,23 @@
     };
   }
 
+  // The file's text: the form plus `drawn`, what its drawing is right now
+  // (js/core/drawing-stamp.js). `drawn` is only in files: drafts, the undo
+  // history and share links are the form alone.
   function projectJson(data){
-    return JSON.stringify(data || buildProjectData(), null, 2);
+    return JSON.stringify({ ...(data || buildProjectData()), drawn: currentStamp() }, null, 2);
+  }
+  function currentStamp(){
+    const p = UI.readParams();
+    return DrawingStamp.of(p.W > 0 && p.H > 0 ? Drawing.build(p, true) : []);
+  }
+
+  // What the app draws differently than when the open file was saved:
+  // { at, list: DrawingStamp.compare(...) }, or null. Kept until the project
+  // is saved (then the file describes today's drawing) or another is opened.
+  let drawingChanges = null;
+  function setDrawingChanges(changes){
+    drawingChanges = changes && changes.list && changes.list.length ? changes : null;
   }
 
   // Browser download of the project file — the fallback when no projects
@@ -70,6 +85,8 @@
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setDrawingChanges(null);
+    UI.refreshChecks();
   }
 
   // opts.keepView: leave zoom/pan as they are (undo/redo of the same project).
@@ -122,6 +139,10 @@
       inst.pullouts = inst.pullouts.map(t => (t && !t.type) ? { ...t, type: 'standard' } : t);
     }
     for (const { key, mgr } of UI.ELEMENT_MANAGERS) mgr.setItems(inst[key]);
+    if (!opts.keepView) {
+      setDrawingChanges(data.drawn ? { at: data.drawn.at, list: DrawingStamp.compare(data.drawn, currentStamp()) } : null);
+      if (drawingChanges) UI.openIssuesOnce();
+    }
     UI.render();
     // A loaded project is a new drawing — any zoom/pan left over from
     // whatever was on screen before shouldn't carry over onto it.
@@ -240,4 +261,6 @@
   UI.applyProjectData = applyProjectData;
   UI.projectJson = projectJson;
   UI.downloadProject = downloadProject;
+  UI.drawingChanges = () => drawingChanges;
+  UI.setDrawingChanges = setDrawingChanges;
 })();

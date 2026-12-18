@@ -206,6 +206,16 @@ const Validate = (() => {
       }
     }
 
+    // opts.changes: { at, list } — what the app draws differently than when
+    // the project was saved (js/core/drawing-stamp.js).
+    if (opts.changes) {
+      const day = new Date(opts.changes.at), known = !isNaN(day);
+      const since = known ? `с ${day.toLocaleDateString('ru-RU')}` : 'с прошлого сохранения';
+      for (const c of opts.changes.list) {
+        add('warning', 'changed', `${nameOf(c.source)}${c.channel ? ', кабель-канал' : ''}: чертёж изменился ${since} — ${c.text}. Сверьте, если стол уже изготовлен.`, [c.source]);
+      }
+    }
+
     const T = p.thickness || 30;
     const groups = groupsOf(p, true);
     const outline = union((groups.get('tabletop') || { entries: [] }).entries

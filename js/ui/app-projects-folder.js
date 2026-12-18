@@ -233,6 +233,8 @@
       await w.close();
       const saved = await statProject(order);
       setProjectLink({ order, mtime: saved ? saved.lastModified : Date.now(), snapshot: JSON.stringify(data) });
+      UI.setDrawingChanges(null);
+      UI.refreshChecks();
       projects = null;
     } catch (err) {
       alert(`Не удалось сохранить ${order}: ` + err.message);

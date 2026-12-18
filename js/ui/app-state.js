@@ -93,7 +93,9 @@
       const data = UI.buildProjectData();
       // The folder link travels alongside the draft (see header).
       const link = UI.getProjectLink ? UI.getProjectLink() : null;
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ data, link }));
+      // So does the "drawn differently since the file was saved" list: the
+      // draft may hold edits by now, it can't be compared again.
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ data, link, changes: UI.drawingChanges() }));
     } catch (err) {
       // Quota exceeded, private-mode restrictions, etc. — losing autosave
       // isn't fatal, so this stays silent rather than interrupting the user.
@@ -215,6 +217,7 @@
     if (draft) {
       try {
         UI.applyProjectData(draft.data);
+        UI.setDrawingChanges(draft.changes);
         // Keep the folder link and the unsaved-changes mark across a
         // reload of this tab (a draft from before the folder existed has
         // no link: it counts as unsaved).

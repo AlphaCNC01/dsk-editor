@@ -61,7 +61,7 @@ const PAGE_CHECK = (text, opts) => {
   if (!parsed) throw new Error('пустой выбор стола');
   UI.applyProjectData(parsed.data);
   const p = UI.readParams();
-  const issues = Validate.run(p, { frameArticle: document.getElementById('frameArticle').value, gcode: opts.gcode });
+  const issues = Validate.run(p, { frameArticle: document.getElementById('frameArticle').value, changes: UI.drawingChanges(), gcode: opts.gcode });
   return {
     order: document.getElementById('orderNumber').value,
     importWarnings: parsed.warnings || [],

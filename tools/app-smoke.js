@@ -254,6 +254,21 @@ const project = (values = {}, instances = {}) => ({ ...BASE, values: { ...BASE.v
       s.value = 'big'; s.dispatchEvent(new Event('change')); })(), 1`);
     check('its own pocket became a big one: the channel follows', await target() === 'bigPocket:0', await target());
 
+    // A file remembers its drawing: parts drawn differently now are listed.
+    await load(project({}, { chargers: [{ anchor: 'topLeft', insetX: 300, insetY: 400 }], pults: [{ type: 'standard', anchor: 'bottomLeft' }] }));
+    const file = await json('JSON.parse(UI.projectJson())');
+    await load(file);
+    check('a file just saved: nothing changed', (await json('UI.drawingChanges()')) === null, await json('UI.drawingChanges()'));
+    const older = structuredClone(file); // the charger was drawn 5 mm further left, the pult had another hole
+    older.drawn.items['chargers:0'] = older.drawn.items['chargers:0'].split(';').map(c => c.split(',').map((v, i) => i === 0 || i === 2 ? String(+v - 5) : v).join(',')).join(';');
+    older.drawn.items['pults:0'] = older.drawn.items['pults:0'].split(';').slice(1).join(';');
+    await load(older);
+    await sleep(600);
+    const list = await json(`UI.validate().filter(i => i.code === 'changed').map(i => i.message)`);
+    check('a part drawn differently than when saved: changed', list.length === 2 && list.some(m => /зарядка №1.*сдвиг на 5 мм по X и 0 мм/.test(m)) && list.some(m => /Пульт №1.*другие контуры/.test(m)), list);
+    check('its list opens by itself', await ev(`!document.getElementById('issuesList').hidden`));
+    await ev(`document.getElementById('issuesList').hidden = true, 1`);
+
     // A file without some fields opens the same whatever was open before.
     const fresh = await json('UI.buildProjectData().values');
     await load(project({ tabletopShape: 'trapezoid', trapW: '300', cornerW: '700', cornerSide: 'left', trapNotchOn: false }));

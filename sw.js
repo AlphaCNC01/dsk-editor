@@ -31,6 +31,7 @@ const PRECACHE = [
   "index.html",
   "js/core/cable-targets.js",
   "js/core/drawing.js",
+  "js/core/drawing-stamp.js",
   "js/core/element-file.js",
   "js/core/element-sheet.js",
   "js/core/elements.js",

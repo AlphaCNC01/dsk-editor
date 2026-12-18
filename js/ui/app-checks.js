@@ -18,8 +18,11 @@
 
   function validate(opts = {}){
     const p = UI.readParams();
-    return Validate.run(p, { frameArticle: el('frameArticle').value, ...opts });
+    return Validate.run(p, { frameArticle: el('frameArticle').value, changes: UI.drawingChanges(), ...opts });
   }
+  // A project whose drawing is not what it was when saved: its list opens by
+  // itself, once, with the first checks after loading.
+  let openOnce = false;
 
   function escapeHtml(s){
     return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -32,6 +35,8 @@
     badge.textContent = `⚠ ${issues.length}`;
     badge.title = issues.map(i => '• ' + i.message).join('\n');
     if (!issues.length) list.hidden = true;
+    else if (openOnce) list.hidden = false;
+    openOnce = false;
     list.innerHTML = issues.map((i, n) =>
       `<div class="issue issue-${i.level}" data-n="${n}">${escapeHtml(i.message)}</div>`).join('');
   }
@@ -57,4 +62,6 @@
   });
 
   UI.validate = validate;
+  UI.refreshChecks = check;
+  UI.openIssuesOnce = () => { openOnce = true; };
 })();
