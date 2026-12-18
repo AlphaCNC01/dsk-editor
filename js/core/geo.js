@@ -37,6 +37,7 @@ const Geo = (() => {
   // own two endpoints, so a plain translation never needs to touch it.
   // Used by every element's buildContours to place its local-coordinate
   // shape at its resolved world position.
+  /** @param {Contour} verts @param {number} dx @param {number} dy @returns {Contour} */
   function translate(verts, dx, dy){
     return verts.map(v => ({ x: v.x + dx, y: v.y + dy, bulge: v.bulge }));
   }
@@ -51,6 +52,7 @@ const Geo = (() => {
   // the shape at its resolved world position, so the pivot is whatever
   // point the caller's local (0,0) represents for that element (its own
   // anchor point, not necessarily its visual center).
+  /** @param {Contour} verts @param {number} degrees @returns {Contour} */
   function rotate(verts, degrees, pivot = { x: 0, y: 0 }){
     if (!degrees) return verts;
     const rad = degrees * Math.PI / 180;
@@ -76,6 +78,7 @@ const Geo = (() => {
   // restore consistent winding — same correction every other mirroring
   // element in this app already applies (see e.g. the underframe/pult's
   // own mirrorX, or the usbCharger's own mirrorY).
+  /** @param {Contour} verts @param {string} axisKind @returns {Contour} */
   function mirror(verts, axisKind, pivot = { x: 0, y: 0 }){
     if (!axisKind || axisKind === 'none') return verts;
     const flipped = verts.map(v => {
@@ -213,6 +216,7 @@ const Geo = (() => {
   // group), which can turn a small fillet into a visible kink. Tessellating
   // before export guarantees the file looks identical in every reader; the
   // on-screen preview still uses true arcs via contourToSvgPath above.
+  /** @param {Contour} verts @param {number} segmentsPerFullCircle @param {boolean} [closed] @returns {Point[]} */
   function tessellateContour(verts, segmentsPerFullCircle, closed = true){
     const out = [];
     const n = verts.length;

@@ -130,7 +130,10 @@ const Placement = (() => {
     return Math.round(frameInset(inst, p, inst.anchor || 'right') + underframeRailWidth(p.underframeType) + PSU_FROM_RAIL + pocket.w / 2);
   }
 
+  /** @typedef {{ defaults: any, typeDefaults?: any, paramDefaults?: any, dimensionsDefault?: boolean, choices?: any[], plain?: boolean, resolved?: (item: Instance, p: Params, index: number) => Instance }} Rule */
+
   // Ahead of the elements placed by their data files' `ui.defaults`.
+  /** @type {Record<string, Rule>} */
   const RULES = {
     // Cutouts in the back edge, part of the tabletop's outline: no anchor,
     // a centre offset along the edge; nothing is ever left to work out.
@@ -177,6 +180,7 @@ const Placement = (() => {
     },
   };
   // After them.
+  /** @type {Record<string, Rule>} */
   const LAST_RULES = {
     lights: {
       defaults: { anchor: 'top', insetX: lightInset('insetX'), insetY: lightInset('insetY') },
@@ -197,6 +201,7 @@ const Placement = (() => {
     },
   };
 
+  /** @type {Map<string, Rule>} */
   let rules = null; // built on first use, when every element file is loaded
   function all(){
     if (rules) return rules;
@@ -218,6 +223,7 @@ const Placement = (() => {
   }
 
   // A new instance's starting fields; insets stay blank, to be worked out.
+  /** @param {string} key @returns {Instance} */
   function newItem(key){
     const rule = all().get(key);
     if (rule.plain) return { ...rule.defaults };
@@ -251,6 +257,7 @@ const Placement = (() => {
     .map(([field, v]) => [field, valueOf(v, inst, p, index)]));
 
   // The list with every blank worked out against `p`.
+  /** @param {string} key @param {Instance[]} items @param {Params} p @returns {Instance[]} */
   function resolve(key, items, p){
     const rule = all().get(key);
     if (rule.plain) return items;

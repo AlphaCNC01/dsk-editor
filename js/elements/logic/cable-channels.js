@@ -202,6 +202,7 @@ Elements.register((() => {
 
   // Every channel the project asks for (a source with an existing target),
   // routed or not: the layout checks compare it with what got drawn.
+  /** @param {Params} p */
   function requestsOf(p){
     const requests = [];
     collectRequests('chargers', Elements.def('wirelessCharger').variants, 4, 'CABLE_CHANNEL_4', p, requests);
@@ -212,6 +213,7 @@ Elements.register((() => {
     return requests;
   }
 
+  /** @param {Params} p @returns {Entry[]} */
   function buildContours(p){
     const requests = requestsOf(p);
     if (!requests.length) return [];

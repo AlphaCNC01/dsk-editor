@@ -116,6 +116,7 @@ const Validate = (() => {
 
   // ---------- the drawing, grouped by what drew it ----------
   // `forCnc`: with the CNC-only layers (only their depth is used, see millOf).
+  /** @param {Params} p */
   function groupsOf(p, forCnc = false){
     const groups = new Map();
     for (const e of Drawing.build(p, forCnc)) {
@@ -160,7 +161,9 @@ const Validate = (() => {
   // (one per channel), seen in real projects.
   const OVERLAP_OK = new Set(['cablePockets|cablePockets']);
 
+  /** @param {Params} p @param {{ frameArticle?: string, gcode?: boolean, changes?: any }} [opts] @returns {Issue[]} */
   function run(p, opts = {}){
+    /** @type {Issue[]} */
     const issues = [];
     const add = (level, code, message, sources = [], at = null) => issues.push({ level, code, message, sources, at });
 
@@ -209,7 +212,7 @@ const Validate = (() => {
     // opts.changes: { at, list } — what the app draws differently than when
     // the project was saved (js/core/drawing-stamp.js).
     if (opts.changes) {
-      const day = new Date(opts.changes.at), known = !isNaN(day);
+      const day = new Date(opts.changes.at), known = !isNaN(day.getTime());
       const since = known ? `с ${day.toLocaleDateString('ru-RU')}` : 'с прошлого сохранения';
       for (const c of opts.changes.list) {
         add('warning', 'changed', `${nameOf(c.source)}${c.channel ? ', кабель-канал' : ''}: чертёж изменился ${since} — ${c.text}. Сверьте, если стол уже изготовлен.`, [c.source]);
@@ -339,6 +342,7 @@ const Validate = (() => {
 
   // ---------- layout as text ----------
   const r1 = (v) => Math.round(v * 10) / 10;
+  /** @param {Params} p @returns {string[]} */
   function describe(p){
     const lines = [`Столешница ${p.W}×${p.H}×${p.thickness}, форма ${p.tabletopShape}, подстолье ${p.underframeType}` +
       (p.underframeType !== 'none' ? ` (отступ ${p.underframeInsetH}, смещение X ${p.underframeShift || 0}, Y ${p.underframeInsetV})` : '')];

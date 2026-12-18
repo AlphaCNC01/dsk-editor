@@ -20,6 +20,7 @@
 // depth on a corner tabletop (see tabletopCornerCut in tabletop.js). The
 // frame's centre line is then (underframeBaseY + H) / 2 + underframeInsetV;
 // the big cable pocket follows it (placement.js).
+/** @param {Params} p @returns {number} */
 function underframeBaseY(p){
   const cut = typeof tabletopCornerCut === 'function' ? tabletopCornerCut(p) : null;
   return cut ? cut.d : 0;
@@ -28,6 +29,7 @@ function underframeBaseY(p){
 // How far in from the tabletop's left / right edge the frame's leg on that
 // side stands, with the sideways shift. Parts that follow the underframe
 // (pults, end USB, PC holder, ...) take their default place from it.
+/** @param {Params} p @param {'left' | 'right'} side @returns {number} */
 function underframeSideInset(p, side){
   return (p.underframeInsetH || 0) + (side === 'left' ? 1 : -1) * (p.underframeShift || 0);
 }
@@ -42,6 +44,7 @@ Elements.register((() => {
     });
   }
 
+  /** @param {Params} p @returns {Entry[]} */
   function buildContours(p){
     if (!p.underframeType || p.underframeType === 'none') return [];
     const data = variants()[p.underframeType];

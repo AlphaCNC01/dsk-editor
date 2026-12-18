@@ -20,9 +20,11 @@
 // without hardcoding tabletop knowledge into every element.
 // ============================================================================
 const Elements = (() => {
+  /** @type {ElementDef[]} */
   const registry = [];
   // `opts.after`: insert right after the element with that id instead of
   // at the end (registration order = drawing and dimensioning order).
+  /** @param {ElementDef} element @param {{ after?: string }} [opts] */
   function register(element, opts = {}){
     const i = opts.after ? registry.findIndex(e => e.id === opts.after) : -1;
     if (i >= 0) registry.splice(i + 1, 0, element);
@@ -98,6 +100,7 @@ const Elements = (() => {
   // field is instead a signed left/right (or up/down) shift — positive
   // moves right/down, negative moves left/up — since there's no "inward"
   // direction to measure from a middle point.
+  /** @param {string} anchor @param {number} insetX @param {number} insetY @returns {Point} */
   function resolveInset(anchor, insetX, insetY, bounds){
     const sign = ANCHOR_INSET[anchor] || ANCHOR_INSET.center;
     const offset = {
@@ -113,6 +116,7 @@ const Elements = (() => {
   // it. Rounded to 0.01 mm to keep the fields free of float noise. For a
   // corner anchor a point on the "wrong" side of it yields a negative
   // inset — still geometrically exact, the field's min="0" is only a hint.
+  /** @param {string} anchor @param {Point} point */
   function insetsForPoint(anchor, point, bounds){
     const sign = ANCHOR_INSET[anchor] || ANCHOR_INSET.center;
     const base = resolveAnchor(anchor, null, bounds);
@@ -131,6 +135,7 @@ const Elements = (() => {
 // internally to place its geometry — factored out so other code (the cable
 // channel element, below) can map an element's own hardcoded local anchor
 // point into world space without duplicating this transform.
+/** @param {Instance} instance @param {Params} p */
 function resolveEmbeddableWorldTransform(instance, p){
   const bounds = { minX: 0, minY: 0, maxX: p.W, maxY: p.H };
   const center = Elements.resolveInset(instance.anchor, instance.insetX, instance.insetY, bounds);
@@ -141,6 +146,7 @@ function resolveEmbeddableWorldTransform(instance, p){
 // (the same space its `variants` geometry is authored in) into world
 // coordinates, applying that instance's mirror/rotate/translate in the
 // same order buildContours applies them to its actual geometry.
+/** @param {Point} localPt @param {Instance} instance @param {Params} p @returns {Point} */
 function embeddableLocalToWorld(localPt, instance, p){
   const { center, rotation, mirror } = resolveEmbeddableWorldTransform(instance, p);
   const [placed] = Geo.translate(
@@ -171,6 +177,7 @@ function pocketLocal(node, instance){
 // position of its own), and re-normalized afterward since mirroring
 // followed by rotation preserves length already but floating point
 // shouldn't be trusted to keep it exactly 1.
+/** @param {Point} localDir @param {Instance} instance @param {Params} p @returns {Point} */
 function embeddableLocalDirToWorld(localDir, instance, p){
   const { rotation, mirror } = resolveEmbeddableWorldTransform(instance, p);
   const [rotated] = Geo.rotate(Geo.mirror([{ x: localDir.x, y: localDir.y, bulge: 0 }], mirror), rotation);
@@ -220,6 +227,7 @@ function embeddableLocalDirToWorld(localDir, instance, p){
 // An instance with `engraving: false` drops its ENGRAVING parts.
 function registerSimpleEmbeddable({ id, paramsKey, variants, defaultVariant, params, pocketLayers }){
   const pocketSet = new Set(pocketLayers || []);
+  /** @param {Params} p @returns {Entry[]} */
   function buildContours(p){
     const instances = p[paramsKey] || [];
     const entries = [];

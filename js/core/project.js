@@ -24,6 +24,7 @@ const Project = (() => {
   // In the order they are saved. `value` is a new project's, and what a file
   // saved before the field existed gets. `orderData`: saved with the project,
   // nothing is drawn from it.
+  /** @type {{ id: string, type: string, value: any, options?: () => string[], orderData?: boolean }[]} */
   const FIELDS = [
     { id: 'orderNumber', type: 'text', value: 'DSK' },
     { id: 'rectW', type: 'number', value: '1500' },
@@ -92,6 +93,7 @@ const Project = (() => {
     return inst;
   }
 
+  /** @param {any} data a project file of any age @returns {ProjectState} */
   function load(data){
     if (!isFile(data)) throw new Error('Файл не похож на проект столешницы.');
     const given = { ...data.values };
@@ -104,6 +106,7 @@ const Project = (() => {
     return { values, instances };
   }
 
+  /** @param {ProjectState} project */
   function toFile({ values, instances }){
     return {
       fileType: FILE_TYPE,
@@ -132,9 +135,11 @@ const Project = (() => {
     return !!(variant && variant.corner);
   }
 
+  /** @param {ProjectState} project @returns {Params} */
   function params({ values: v, instances }){
     const num = (id) => parseFloat(v[id]) || 0;
     const notchOn = hasErgoNotch(v);
+    /** @type {Params} */
     const p = {
       W: num('rectW'),
       H: num('rectH'),

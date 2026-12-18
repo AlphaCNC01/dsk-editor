@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "target": "es2022",
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "types": [],
+    "module": "none",
+    "moduleDetection": "legacy",
+    "skipLibCheck": true
+  },
+  "include": ["types.d.ts", "js/core/**/*.js", "js/elements/**/*.js", "js/render/**/*.js", "js/export/**/*.js", "js/ui/configurator-import.js"]
+}

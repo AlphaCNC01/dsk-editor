@@ -8,6 +8,7 @@ const Drawing = (() => {
   // `forCnc` true: everything, including the CNC-only layers (cnc: true in
   // Layers) — for G-code. Otherwise those layers are left out, so the
   // preview and every export show only what is drawn.
+  /** @param {Params} params @param {boolean} [forCnc] @returns {Entry[]} */
   function build(params, forCnc = false){
     const entries = [];
     for (const element of Elements.all()){

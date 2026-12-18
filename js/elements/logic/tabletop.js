@@ -37,6 +37,7 @@ function tSlotEntryPoints(notch, W){
 // app-render.js). Returns the cut with its x range, or null when the
 // tabletop isn't corner or the cut doesn't fit (then it is drawn as a plain
 // rectangle, as the configurator does).
+/** @param {Params} p */
 function tabletopCornerCut(p){
   const c = p && p.cornerCut;
   if (!c || !(c.w > 0) || !(c.d > 0) || !(c.w < p.W) || !(c.d < p.H)) return null;
@@ -49,6 +50,7 @@ function tabletopCornerCut(p){
 // the side. p.trapCut = { w, d, r } (see readParams in app-render.js), r
 // rounds the four corners the cuts leave. Returns null when the tabletop
 // isn't a trapezoid or the cuts don't fit (then it is drawn without them).
+/** @param {Params} p */
 function tabletopTrapCut(p){
   const c = p && p.trapCut;
   if (!c || !(c.w > 0) || !(c.d > 0) || !(2 * c.w < p.W) || !(c.d < p.H)) return null;
@@ -58,6 +60,7 @@ function tabletopTrapCut(p){
 // Where the front edge is at a given x: 0, or the cut's depth over a
 // corner cut. Parts that sit on the front edge (pults, end USB chargers,
 // hubs, ...) default to it.
+/** @param {Params} p @param {number} x @returns {number} */
 function tabletopFrontY(p, x){
   const cut = tabletopCornerCut(p);
   return cut && x > cut.x0 && x < cut.x1 ? cut.d : 0;
@@ -237,8 +240,11 @@ Elements.register((() => {
     ]);
   }
 
+  /** @param {Params} p @returns {Entry[]} */
   function buildContours(p){
-    const base = baseShapeCorners(p), cutouts = cutoutPolygons(p);
+    const base = baseShapeCorners(p);
+    /** @type {{ corners: any[], source: Source, tslot?: any }[]} */
+    const cutouts = cutoutPolygons(p);
     const parts = [];
     const source = { key: 'tabletop' };
     // As drawn: every cutout subtracted.

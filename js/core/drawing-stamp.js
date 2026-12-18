@@ -24,6 +24,7 @@ const DrawingStamp = (() => {
   const round = (v, k) => Math.round(v * k) / k + 0;
 
   // Exact box and area of a closed contour with bulge arcs.
+  /** @param {Contour} contour @returns {number[]} */
   function measure(contour){
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, area = 0;
     const take = (x, y) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); };
@@ -55,6 +56,7 @@ const DrawingStamp = (() => {
   }
 
   // Everything milled, CNC-only layers included: entries of Drawing.build(p, true).
+  /** @param {Entry[]} entries */
   function of(entries, at = new Date().toISOString()){
     const groups = {};
     for (const { contour, layer, source } of entries) {

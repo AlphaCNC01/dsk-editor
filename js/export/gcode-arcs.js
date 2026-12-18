@@ -178,8 +178,10 @@ const GCodeArcs = (() => {
 
   // Moves that travel P[0] -> P[last] (the tool is already at P[0]), using
   // arcs where the polyline allows it and G1 lines elsewhere.
+  /** @param {Point[]} P @param {Point[]} [centers] @returns {Move[]} */
   function fitArcMoves(P, centers){
     centers = centers || [];
+    /** @type {Move[]} */
     const moves = [];
     let i = 0;
     let cur = P[0]; // where the tool actually is (an arc end may be nudged onto its circle)

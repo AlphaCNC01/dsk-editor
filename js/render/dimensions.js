@@ -369,6 +369,7 @@ const Dimensions = (() => {
   // --------------------------------------------------------------------------
   // Requests. p1/p2 are the measured feature points; the dimension measures
   // their distance along `axis` ('h' = along x, 'v' = along y).
+  /** @returns {any} */
   function request(axis, p1, p2, opts = {}){
     const u1 = uOf(axis, p1), u2 = uOf(axis, p2);
     if (Math.abs(u2 - u1) < 0.01) return null;
@@ -385,6 +386,7 @@ const Dimensions = (() => {
     };
   }
 
+  /** @param {Params} params @param {Entry[]} [drawingEntries] */
   function build(params, drawingEntries){
     if (!params.dimensionsOn) return { entries: [], texts: [] };
     const { W, H } = params;
@@ -656,6 +658,7 @@ const Dimensions = (() => {
     }
 
     function innerSpecs(req, base){
+      /** @type {{ req?: any, L: number, side: number, inner?: boolean, cost: number, row?: number }[]} */
       const specs = [];
       const maxW = req.axis === 'h' ? H : W;
       for (let d = -INNER_RANGE; d <= INNER_RANGE; d += INNER_STEP){

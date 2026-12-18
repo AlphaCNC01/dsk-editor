@@ -163,6 +163,7 @@ const GCodeToolpath = (() => {
     if (path.circle) return circleMoves(path, cut, link);
     // Minimum 2 vertices: the absolute floor for "is this a shape at all".
     if (!path.pts || path.pts.length < 2) return [];
+    /** @type {Move[]} */
     const moves = [{ t: 'rapid', x: path.pts[0].x, y: path.pts[0].y }];
     let fromZ = startZOf(cut);
     for (const toZ of depthPasses(fromZ, cut.targetZ, cut.tool)){
@@ -186,6 +187,7 @@ const GCodeToolpath = (() => {
     const continueZ = link && link.continueZ;
     const linked = continueZ !== undefined;
     const startZ = linked ? continueZ : startZOf(cut);
+    /** @type {Move[]} */
     const moves = [linked ? { t: 'line', x: cx + r0, y: cy } : { t: 'rapid', x: cx + r0, y: cy }];
     let fromZ = startZ;
     depthPasses(startZ, cut.targetZ, cut.tool).forEach((toZ, pass) => {
@@ -248,6 +250,7 @@ const GCodeToolpath = (() => {
   // linked at depth where the link is safe, otherwise lifted and re-entered.
   function ringGroupMoves(paths, cut){
     const walls = paths.filter(p => p.gen === 0).map(p => p.pts);
+    /** @type {Move[]} */
     const moves = [{ t: 'rapid', x: paths[0].pts[0].x, y: paths[0].pts[0].y }];
     let fromZ = startZOf(cut), at = null; // at = where the tool is (null: lifted)
     for (const toZ of depthPasses(fromZ, cut.targetZ, cut.tool)){
@@ -283,6 +286,7 @@ const GCodeToolpath = (() => {
   // are marked `air`: the approach is meant to leave the board on the air
   // side, so the preview does not flag it.
   const RASTER_STEP = 1; // mm
+  /** @returns {any} { start, moves }; null or no moves: not built */
   function rasterPocketMoves(verts, dir, cut, stages){
     if (!verts || !cavalierAvailable()) return null;
     const rings = CavalierContours.parallelOffset(cavalierPolyline(verts), cut.tool.diameter / 2, {}).filter(r => r.vertexCount >= 3);
@@ -292,6 +296,7 @@ const GCodeToolpath = (() => {
     const lines = rasterLines(pts, dir);
     if (!lines) return null;
     if (!lines.length) return [];
+    /** @type {Move[]} */
     const moves = [];
     const first = lines[0].a;
     for (const toZ of depthSteps(cut.thickness, cut.targetZ, stages)){
@@ -404,6 +409,7 @@ const GCodeToolpath = (() => {
     });
     const zOf = (d) => Geo.cleanRound(thickness - d, 3);
     const n = Math.max(1, Math.ceil((startDepth - endDepth) / tool.depthPerPass - 1e-9));
+    /** @type {Move[]} */
     const moves = [];
     let prev = endDepth;
     for (let k = 1; k <= n; k++){
@@ -467,6 +473,7 @@ const GCodeToolpath = (() => {
     });
     const zOf = (d) => Geo.cleanRound(thickness - d, 3);
     const n = Math.max(1, Math.ceil(span / tool.depthPerPass - 1e-9));
+    /** @type {Move[]} */
     const moves = [];
     let prev = baseDepth, at = null;
     for (let k = 1; k <= n; k++){

@@ -76,6 +76,7 @@ const ConfiguratorImport = (() => {
   // An ERP card names the actual frame product ("Подъемное подстолье Deskos
   // DM70 усиленное, черное"); its article picks our underframe. VL70 is the
   // internal article of the supplier's X2DM-PRO.
+  /** @type {[RegExp, string][]} */
   const UNDERFRAME_BY_ARTICLE = [
     [/\bST60\b/i, '60'],
     [/\bST70\b/i, '70'],
@@ -290,7 +291,9 @@ const ConfiguratorImport = (() => {
       if (HUB_VARIANTS[hubType]) usbHubs.push(placeFront(h, 'USB-хаб', { type: HUB_VARIANTS[hubType] }));
       else extras.push(`USB-hub «${hubType}»` + (has(h.fx) ? `, ${Math.round(h.fx * L)} мм от левого края` : ''));
     }
+    /** @type {Instance[]} */
     const chargers = opts.wireless ? [place(pos.wireless, 'беспроводная зарядка')] : [];
+    /** @type {Instance[]} */
     const usbChargers = opts.usb ? [placeFront(pos.usb, 'торцевая USB-зарядка')] : [];
 
     // PC holder: the configurator only says which side. The default
@@ -443,6 +446,7 @@ const ConfiguratorImport = (() => {
   // DSK1109-2 (as their files are): pickTable(order number, labels) returns
   // the index of the one to load, or null to cancel (then this returns null).
   // Without pickTable it is the first.
+  /** @param {any} order @param {{ pickTable?: (order: string, labels: string[]) => number | null }} [opts] */
   function convertErpOrder(order, { pickTable } = {}){
     const kits = order.items.filter(it => it && it.kit);
     if (!kits.length) {
@@ -492,6 +496,7 @@ const ConfiguratorImport = (() => {
 
   // Returns { data, warnings } where data is ready for UI.applyProjectData,
   // or null if pickTable (see convertErpOrder) cancelled.
+  /** @param {string} text @param {{ pickTable?: (order: string, labels: string[]) => number | null }} [opts] */
   function parseText(text, { pickTable } = {}){
     const trimmed = String(text).replace(/^﻿/, '').trim();
     let obj;

@@ -18,17 +18,20 @@ const CableTargets = (() => {
   ];
 
   // Every target there is: [{ value, label, kind, item }].
+  /** @param {Record<string, Instance[]> | Params} lists */
   function all(lists){
     return KINDS.flatMap(({ kind, list, label, is }) => (lists[list] || []).filter(is)
       .map((item, n) => ({ value: `${kind}:${n}`, label: `${label} №${n + 1}`, kind, item })));
   }
   // The one a cableTarget names, or null.
+  /** @param {Record<string, Instance[]> | Params} lists @param {string} value */
   function find(lists, value){
     return all(lists).find(t => t.value === value) || null;
   }
 
   // Runs change(), which edits the lists in place, and renumbers the
   // channels' targets after it. `getLists` is called before and after.
+  /** @param {() => Record<string, Instance[]>} getLists @param {() => void} change */
   function follow(getLists, change){
     const before = getLists(), targets = all(before), sent = [];
     for (const items of Object.values(before)) for (const item of items || []) {

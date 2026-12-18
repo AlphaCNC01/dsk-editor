@@ -149,6 +149,7 @@ const ExportGCode = (() => {
   // warnings found on the way. buildFiles renders them to text; the editor
   // preview (gcode-preview.js) reads the same programs, so what it shows
   // is exactly what gets exported.
+  /** @param {Entry[]} entries @param {Params} p @param {string} orderNumber */
   function buildPrograms(entries, p, orderNumber){
     const { W, H, thickness } = p;
     const safeZ = profileSafeZ(thickness);
@@ -212,6 +213,7 @@ const ExportGCode = (() => {
       const ordered = chainCoaxialCircles(orderItems(items));
       // Rings of one pocket (same entry, all carrying a generation) are cut
       // as one group, linked at depth without lifting where that is safe.
+      /** @type {Move[]} */
       const moves = [];
       for (let i = 0; i < ordered.length; ){
         let j = i + 1;
@@ -291,6 +293,7 @@ const ExportGCode = (() => {
     }
   }
 
+  /** @param {Entry[]} entries @param {Params} p @param {string} orderNumber @returns {{ filename: string, text: string }[]} */
   function buildFiles(entries, p, orderNumber){
     return buildPrograms(entries, p, orderNumber).programs.map(prog => ({
       filename: prog.filename,

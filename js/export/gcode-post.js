@@ -39,6 +39,7 @@ const GCodePost = (() => {
 
   // program = { rpm, safeZ, moves: Move[] } (Move shapes: see
   // gcode-toolpath.js). Returns the full program text.
+  /** @param {{ rpm: number, safeZ: number, moves: Move[] }} program @returns {string} */
   function render(program){
     const { rpm, safeZ, moves } = program;
     const state = { x: null, y: null, z: null };
