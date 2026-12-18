@@ -63,7 +63,10 @@
 // centred on the connector and straight (a connector does not bend): along
 // the chord of its stretch of the channel, so on a bend the cable still
 // enters it at both ends. Near the end it is moved back to end with the
-// channel (past it the connector lies in the target).
+// channel (past it the connector lies in the target). The router is told
+// where these pockets fall (request.straight, see ChannelRouter) and keeps
+// its bends out of them: a straight pocket on a bend leaves the cable
+// entering it at an angle at both ends.
 // ============================================================================
 Elements.register((() => {
   // Resolves a source's own `cableTarget` string into the list of
@@ -116,7 +119,7 @@ Elements.register((() => {
       const sourceDir = embeddableLocalDirToWorld(variant.cableNode.dir, instance, p);
       const n = variant.cableNode;
       const startDepth = n.depth != null ? { depth: n.depth, depthAnchor: n.depthAnchor || 'bottom', rampLength: n.rampLength } : null;
-      requests.push({ source: { x: sourcePt.x, y: sourcePt.y, dir: sourceDir }, targets, width, layer, owner: { key, index }, cableTarget: instance.cableTarget, startDepth, connectors: n.connectors || null });
+      requests.push({ source: { x: sourcePt.x, y: sourcePt.y, dir: sourceDir }, targets, width, layer, owner: { key, index }, cableTarget: instance.cableTarget, startDepth, connectors: n.connectors || null, straight: connectorStretches(n.connectors) });
     });
   }
 
@@ -253,6 +256,20 @@ Elements.register((() => {
   }
 
   // ---------- pockets for the connectors along a channel ----------
+
+  // Where the connector pockets lie along a channel, [[s0, s1], ...] (mm from
+  // the node), as far as any channel can reach: the router keeps these
+  // stretches straight.
+  const CONNECTOR_REACH = 6000;
+  function connectorStretches(connectors){
+    if (!connectors || !(connectors.every > 0)) return null;
+    const out = [];
+    for (let at = connectors.first; at < CONNECTOR_REACH; at += connectors.every) {
+      const c = at + connectors.length / 2;
+      out.push([c - CONNECTOR_POCKET.length / 2, c + CONNECTOR_POCKET.length / 2]);
+    }
+    return out;
+  }
 
   function connectorPockets(path, connectors){
     if (!connectors || !(connectors.every > 0) || !path || path.length < 2) return [];

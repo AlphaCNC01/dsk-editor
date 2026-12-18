@@ -33,6 +33,14 @@
 //     than slantwise; no turns there, so a channel crosses in one straight
 //     leg. The caller deepens the channel
 //     where it crosses (js/elements/logic/cable-channels.js).
+// A request may list stretches that must stay straight (`straight`: [[s0,
+// s1], ...], mm along the channel from its source: where a rigid cable
+// connector lies, see cableNode.connectors in
+// js/elements/logic/cable-channels.js): a turn whose rounded corner would
+// reach into one, and passing under a groove there (the channel dips, a
+// connector's pocket can't), cost STRAIGHT_COST more, so the route puts
+// its bends and crossings elsewhere when it can (the length along the
+// route is the grid route's, a few mm off the final one).
 // Right at its own two ends a channel is exempt from the edge (a T-slot's
 // entry point is on the outline) and from the feature it starts or ends in.
 // Channels are laid out shortest first; every later one avoids the earlier
@@ -57,6 +65,13 @@ const ChannelRouter = (() => {
   const CROSS_COST = 1;          // per mm, near a groove the channel may pass under
   const CROSS_SLANT_COST = 3;    // per mm more for a diagonal step there
   const TURN_COST = [0, 30, 70]; // 0, 45, 90 deg
+  const STRAIGHT_COST = 400;
+  // How far a rounded corner reaches along the route from its grid corner:
+  // the fillet's tangent length at MAX_CORNER_RADIUS (45 / 90 deg turn);
+  // and a dip's slope beyond the groove's clearance (40 mm, see
+  // DIP_SLOPE in js/elements/logic/cable-channels.js).
+  const TURN_REACH = [0, MAX_CORNER_RADIUS * Math.tan(Math.PI / 8), MAX_CORNER_RADIUS];
+  const DIP_REACH = 45;
   const FIELD_CAP = 25;          // distances beyond this are never needed (largest keep-out + slack)
   const LEG_STEPS = Math.round(MIN_LEG / GRID);
   const RUNS = LEG_STEPS + 1;    // run-length states per (node, heading): 0..LEG_STEPS
@@ -228,7 +243,7 @@ const ChannelRouter = (() => {
   let buf = null, searchId = 0;
   function buffers(size){
     if (!buf || buf.size < size || searchId >= 0xfffffffe) {
-      buf = { size, g: new Float32Array(size), parent: new Int32Array(size), stamp: new Uint32Array(size), closed: new Uint32Array(size) };
+      buf = { size, g: new Float32Array(size), len: new Float32Array(size), parent: new Int32Array(size), stamp: new Uint32Array(size), closed: new Uint32Array(size) };
       searchId = 0;
     }
     searchId++;
@@ -239,8 +254,9 @@ const ChannelRouter = (() => {
   // `run` counts the steps taken since the last turn, capped at LEG_STEPS;
   // a turn needs run == LEG_STEPS, and so does arriving at a goal (whose
   // heading must be the goal's own). `cost[k]` is the extra cost per mm at
-  // node k (Infinity = impassable). Returns { pts: [{x,y,heading}], goal }.
-  function search(grid, cost, start, goals){
+  // node k (Infinity = impassable); `straight` lists stretches along the
+  // route not to turn in (see the header). Returns { pts: [{x,y,heading}], goal }.
+  function search(grid, cost, start, goals, straight){
     const { nx, ny, n } = grid;
     const k0 = nodeOf(grid, start);
     if (k0 < 0) return null;
@@ -282,11 +298,13 @@ const ChannelRouter = (() => {
       return (hCache[c] = best);
     };
 
-    const { g, parent, stamp, closed } = buffers(n * 8 * RUNS);
+    const zones = straight || [];
+    const inZone = (at, reach) => zones.some(([a, b]) => at > a - reach && at < b + reach);
+    const { g, len, parent, stamp, closed } = buffers(n * 8 * RUNS);
     const id = searchId;
     const heap = makeHeap();
     const s0 = (k0 * 8 + headingOf(start.dir)) * RUNS;
-    g[s0] = 0; parent[s0] = -1; stamp[s0] = id;
+    g[s0] = 0; len[s0] = 0; parent[s0] = -1; stamp[s0] = id;
     heap.push(s0, h(k0, headingOf(start.dir)) * H_WEIGHT);
     let best = -1, bestGoal = null, bestCost = Infinity;
     while (heap.size()) {
@@ -314,7 +332,10 @@ const ChannelRouter = (() => {
         const nrun = t > 0 ? 1 : Math.min(run + 1, LEG_STEPS);
         const ns = (nk * 8 + d) * RUNS + nrun;
         if (closed[ns] === id) continue;
-        const nc = gs + ((d & 1) ? GRID * Math.SQRT2 * (1 + extra + (extra === CROSS_COST ? CROSS_SLANT_COST : 0)) : GRID * (1 + extra)) + TURN_COST[t];
+        const step = (d & 1) ? GRID * Math.SQRT2 : GRID;
+        const nc = gs + step * (1 + extra + ((d & 1) && extra === CROSS_COST ? CROSS_SLANT_COST : 0)) + TURN_COST[t]
+          + (t > 0 && zones.length && inZone(len[s], TURN_REACH[t]) ? STRAIGHT_COST : 0)
+          + (extra === CROSS_COST && cost[k] !== CROSS_COST && zones.length && inZone(len[s] + step, DIP_REACH) ? STRAIGHT_COST : 0);
         // A state at the same node and heading with at least as long a
         // straight run behind it, reached no dearer, can do all this one can.
         let dominated = false;
@@ -322,7 +343,7 @@ const ChannelRouter = (() => {
           dominated = stamp[base + rr] === id && g[base + rr] <= nc;
         }
         if (dominated) continue;
-        g[ns] = nc; parent[ns] = s; stamp[ns] = id; heap.push(ns, nc + h(nk, d) * H_WEIGHT);
+        g[ns] = nc; len[ns] = len[s] + step; parent[ns] = s; stamp[ns] = id; heap.push(ns, nc + h(nk, d) * H_WEIGHT);
       }
     }
     if (best < 0) return null;
@@ -414,7 +435,7 @@ const ChannelRouter = (() => {
 
   // ---------- public ----------
 
-  // requests: [{ source: {x,y,dir}, targets: [{x,y,dir}, ...], width }]
+  // requests: [{ source: {x,y,dir}, targets: [{x,y,dir}, ...], width, straight? }]
   // obstacles: closed polygons [{x,y}, ...] (tessellated, world space);
   // outlines: the tabletop's outline polygon(s); crossings: polygons the
   // channels may pass under (optional, same form as obstacles).
@@ -495,7 +516,7 @@ const ChannelRouter = (() => {
       r.targets.forEach(exemptEnd);
 
       const goals = r.targets.map(t => ({ target: t, heading: headingOf({ x: -t.dir.x, y: -t.dir.y }) }));
-      const found = search(grid, cost, r.source, goals);
+      const found = search(grid, cost, r.source, goals, r.straight);
       let result = null;
       if (found) {
         const pts = mergeShort(polylineOf(r.source, found.goal.target, found.pts), r.width);

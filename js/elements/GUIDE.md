@@ -230,7 +230,8 @@ in which direction it leaves).
 - Connectors along a channel (a cable lengthened with extension cords): `cableNode: { ...,
   connectors: { first, every, length } }` (mm from the node along the channel). Each connector
   that starts before the channel's end gets a straight 75×13 pocket (layer
-  `CABLE_CHANNEL_CONNECTOR`, 7 mm deep), centred on it. The USB-C hub: 300 / 960 / 60.
+  `CABLE_CHANNEL_CONNECTOR`, 7 mm deep), centred on it. The USB-C hub: 300 / 960 / 60. The router keeps
+  its bends and groove crossings (dips) out of these stretches when it can.
 - All channels are laid out together by `ChannelRouter`
   (`js/core/channel-router.js`): around every feature milled from the
   underside or cut through (a new element's layers count automatically,
