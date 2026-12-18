@@ -169,10 +169,10 @@ Elements.register((() => {
 
   // Each cutout: { corners, tslot (the notch itself when it is a T-slot) }.
   function cutoutPolygons(p){
-    const { W, H, topNotches, rNotch, notchOn, notchH, notchBottom, notchTop } = p;
+    const { W, H, topNotches, rNotch, notchOn, notchH, notchBottom, notchTop, notchShift } = p;
     const out = [];
     if (notchOn && !tabletopCornerCut(p) && notchH > 0 && notchBottom > 0) {
-      const cx = W/2;
+      const cx = W/2 + (notchShift || 0);
       out.push({ corners: [
         { pt: [cx - notchBottom/2, 0], r: rNotch }, { pt: [cx - notchTop/2, notchH], r: rNotch },
         { pt: [cx + notchTop/2, notchH], r: rNotch }, { pt: [cx + notchBottom/2, 0], r: rNotch },

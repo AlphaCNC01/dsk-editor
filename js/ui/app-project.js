@@ -18,7 +18,7 @@
   const PROJECT_FILE_VERSION = 2;
   const SIMPLE_INPUT_IDS = [
     'orderNumber', 'rectW', 'rectH', 'rectThickness', 'rTop', 'rBottom', 'rNotch',
-    'tabletopShape', 'notchH', 'notchBottom', 'notchTop',
+    'tabletopShape', 'notchH', 'notchBottom', 'notchTop', 'notchShift',
     'cornerSide', 'cornerW', 'cornerD',
     'trapW', 'trapD', 'trapR', 'trapNotchOn',
     'underframeType', 'underframeInsetH', 'underframeInsetV', 'underframeShift',
@@ -29,7 +29,7 @@
   // Fields a file may lack (saved before the field existed): reset on
   // load, so the previous project's values don't end up in this one.
   const ORDER_FIELD_BLANKS = { woodTint: 'natural', frameArticle: '', orderExtras: '', orderComment: '',
-    underframeShift: '0', cornerFrameLayout: '', cornerFrameInsetFront: '50', cornerFrameShift: '0' };
+    notchShift: '0', underframeShift: '0', cornerFrameLayout: '', cornerFrameInsetFront: '50', cornerFrameShift: '0' };
 
   function buildProjectData(){
     const values = {};

@@ -160,12 +160,13 @@
 
   // Pull-out stand: same treatment as the tray — default anchor is the
   // bottom edge, where insetY is the inward distance from the bottom: the
-  // ergo notch's depth with one, or the front edge where the stand is.
+  // ergo notch's depth with one, or the front edge where the stand is;
+  // across, under the notch's centre (it can be shifted).
   const pulloutMgr = UI.createEmbeddableManager({
     key: 'pullouts', label: 'Выдвижные подставки', addLabel: 'Добавить подставку',
     defaults: {
 	  anchor: 'bottom',
-	  insetX: 0,
+	  insetX: (inst, p) => (p.notchOn ? p.notchShift : 0),
 	  insetY: (inst, p) => (p.notchOn ? p.notchH : frontInsetY(0)(inst, p)), },
     dimensionsDefault: false
   });

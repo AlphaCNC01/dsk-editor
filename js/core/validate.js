@@ -179,6 +179,11 @@ const Validate = (() => {
       const source = { key: 'topNotches', index };
       add('error', 'notchOnSlant', `${nameOf(source)} заходит на скос трапеции.`, [source], { x: Math.round(p.W / 2 + (n.offset || 0)), y: p.H });
     });
+    // Ergo notch shifted so far that its wide side runs off the front edge.
+    if (p.notchOn && !tabletopCornerCut(p) && p.notchShift) {
+      const over = Math.round(Math.abs(p.notchShift) + p.notchBottom / 2 - p.W / 2);
+      if (over > 0) add('error', 'notchShift', `Эрго-вырез выходит за ${p.notchShift > 0 ? 'правый' : 'левый'} край столешницы на ${over} мм. Уменьшите смещение выреза.`, [{ key: 'shape' }]);
+    }
     const underframe = Elements.all().find(e => e.id === 'underframe');
     const width = underframe && underframe.checkWidth(p);
     if (width && width.message) add('error', 'frameWidth', width.message, [{ key: 'underframe' }]);

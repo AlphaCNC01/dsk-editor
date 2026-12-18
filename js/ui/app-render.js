@@ -15,7 +15,7 @@
     rectW: el('rectW'), rectH: el('rectH'), rectThickness: el('rectThickness'),
     rTop: el('rTop'), rBottom: el('rBottom'), rNotch: el('rNotch'),
     tabletopShape: el('tabletopShape'),
-    notchH: el('notchH'), notchBottom: el('notchBottom'), notchTop: el('notchTop'),
+    notchH: el('notchH'), notchBottom: el('notchBottom'), notchTop: el('notchTop'), notchShift: el('notchShift'),
     cornerSide: el('cornerSide'), cornerW: el('cornerW'), cornerD: el('cornerD'),
     trapW: el('trapW'), trapD: el('trapD'), trapR: el('trapR'), trapNotchOn: el('trapNotchOn'),
     underframeType: el('underframeType'),
@@ -78,6 +78,8 @@
       notchH: parseFloat(inputs.notchH.value) || 0,
       notchBottom: parseFloat(inputs.notchBottom.value) || 0,
       notchTop: parseFloat(inputs.notchTop.value) || 0,
+      // The notch's centre to the right of the tabletop's (negative: left).
+      notchShift: ergoNotchOn() ? parseFloat(inputs.notchShift.value) || 0 : 0,
       underframeType: inputs.underframeType.value,
       underframeInsetH: underframeInsetH,
       underframeInsetV: parseFloat(inputs.underframeInsetV.value) || 0,

@@ -104,6 +104,33 @@ const project = (values = {}, instances = {}) => ({ ...BASE, values: { ...BASE.v
     c = await codes(trap({ underframeType: 'Rival-Home', rectH: '600', trapD: '300', underframeInsetH: '0' }));
     check('frame screws under a slanted cut: frameOffTop', c.includes('frameOffTop'), c);
 
+    // Ergo notch shifted sideways: the cutout and a pull-out under it move.
+    const notch = () => json(`(() => { const p = UI.readParams(), t = Elements.all().find(e => e.id === 'tabletopOutline');
+      const c = t.cutoutRegions(p).find(r => r.source.key === 'shape').contour, xs = c.map(v => v[0] !== undefined ? v[0] : v.x);
+      const pl = Elements.resolveInset('bottom', p.pullouts[0].insetX, p.pullouts[0].insetY, { minX: 0, minY: 0, maxX: p.W, maxY: p.H });
+      return [Math.min(...xs), Math.max(...xs), pl.x].map(Math.round); })()`);
+    const ergo = { tabletopShape: 'ergo', notchBottom: '680', notchTop: '570', notchH: '50' };
+    c = await codes(project({ ...ergo, notchShift: '-200' }, { pullouts: [{ type: 'drawer610', anchor: 'bottom' }] }));
+    let n = await notch();
+    check('ergo notch shifted left: cutout and pull-out move', JSON.stringify(n) === '[260,940,600]' && !c.length, { n, c });
+    check('ergo notch shift: saved with the project', (await json('UI.buildProjectData().values')).notchShift === '-200');
+    c = await codes(project({ ...ergo, notchShift: '500' }));
+    check('ergo notch shifted past the edge: notchShift', c.includes('notchShift'), c);
+    await load(project(ergo, { pullouts: [{ type: 'drawer610', anchor: 'bottom' }] }));
+    n = await notch();
+    check('a project without the notch shift loads centred', JSON.stringify(n) === '[460,1140,800]', n);
+
+    // Shifted or several cutouts: one chain per edge — widths, gaps, edges.
+    const dimTexts = () => json('Dimensions.build(UI.readParams()).texts.map(t => t.text)');
+    await load(project({ ...ergo, notchShift: '150' }, { topNotches: [{ type: 'tslot', width: 300, offset: -400, r: 5 }, { type: 'rect', width: 200, offset: 250, r: 5 }] }));
+    let d = await dimTexts();
+    const has = (...ls) => ls.every(l => d.includes(l + ' мм'));
+    check('shifted ergo notch: chain to both edges', has('610', '680', '310'), d);
+    check('two wire cutouts: one chain along the back', has('250', '300', '400', '200', '450'), d);
+    await load(project({}, { topNotches: [{ type: 'tslot', width: 300, offset: 0, r: 5 }] }));
+    d = await dimTexts();
+    check('one centred cutout: just its width', has('300') && !has('650'), d);
+
     const legs = () => json(`(() => { const p = UI.readParams(), u = Elements.all().find(e => e.id === 'underframe');
       const b = Shapes.partsBounds(u.buildContours(p).map(c => ({ verts: c.contour }))); return [b.minX, p.W - b.maxX, u.checkWidth(p).width, ...p.pults.map(i => i.insetX)].map(Math.round); })()`);
     const pultPair = { pults: [{ type: 'standard', anchor: 'bottomLeft' }, { type: 'standard', anchor: 'bottomRight' }] };

@@ -413,16 +413,38 @@ const Dimensions = (() => {
     const overall = [];
     const addInner = (r) => { if (r) inner.push(r); };
     const addOuter = (r) => { if (r) outer.push(r); };
+    // A chain along one edge, on one line: from the edge at 0 through every
+    // cutout's sides to the edge at `end` — widths, the gaps between
+    // cutouts and the distances to both edges. `spans` are [lo, hi] along
+    // the edge; `w` is the edge's own across-coordinate.
+    const addChain = (side, axis, w, spans, end) => {
+      const us = [0];
+      spans.slice().sort((s1, s2) => s1[0] - s2[0]).forEach(([lo, hi]) => {
+        us.push(Math.max(lo, us[us.length - 1]), Math.max(hi, us[us.length - 1]));
+      });
+      us.push(Math.max(end, us[us.length - 1]));
+      const pt = (u) => (axis === 'h' ? { x: u, y: w } : { x: w, y: u });
+      const links = [];
+      for (let i = 1; i < us.length; i++){
+        // Each point gets one extension line: from the link that starts there.
+        const r = request(axis, pt(us[i - 1]), pt(us[i]), { noExt: [links.length > 0, false] });
+        if (r) links.push(r);
+      }
+      if (links.length) outer.push({ axis, side, chain: links, a: 0, b: end });
+    };
 
     // Bottom trapezoid notch: width at the tabletop's bottom edge (outside),
     // width at its flat top and its height (inside, next to the notch).
+    // When shifted, the outside width becomes a chain with the distances
+    // to both side edges.
     if (params.notchOn) {
-      const cx = W / 2;
+      const cx = W / 2 + (params.notchShift || 0);
       const nBL = { x: cx - params.notchBottom / 2, y: 0 };
       const nBR = { x: cx + params.notchBottom / 2, y: 0 };
       const nTL = { x: cx - params.notchTop / 2, y: params.notchH };
       const nTR = { x: cx + params.notchTop / 2, y: params.notchH };
-      addOuter(request('h', nBL, nBR, { side: 'bottom' }));
+      if (params.notchShift) addChain('bottom', 'h', 0, [[nBL.x, nBR.x]], W);
+      else addOuter(request('h', nBL, nBR, { side: 'bottom' }));
       addInner(request('h', nTL, nTR, { pref: params.notchH + 12 }));
       addInner(request('v', nBR, nTR, { pref: nBR.x + 15, noExt: [true, false] }));
     }
@@ -448,14 +470,14 @@ const Dimensions = (() => {
       addOuter(request('v', sideCorner, backCorner, { side: 'left' }));
     }
 
-    // Top notches: width, and the shift from center when there is one.
-    for (const notch of (params.topNotches || [])) {
-      if (!(notch.width > 0) || notch.dimensionsOn === false) continue;
-      const cx = W / 2 + (notch.offset || 0);
-      const half = notch.width / 2;
-      addOuter(request('h', { x: cx - half, y: H }, { x: cx + half, y: H }, { side: 'top' }));
-      if (notch.offset) addOuter(request('h', { x: W / 2, y: H }, { x: cx, y: H }, { side: 'top' }));
-    }
+    // Top notches: one centred notch gets just its width; a shifted one,
+    // or several, one chain along the back edge (widths, gaps, edges).
+    const topSpans = (params.topNotches || [])
+      .filter(n => n.type !== 'none' && n.width > 0 && n.dimensionsOn !== false)
+      .map(n => { const cx = W / 2 + (n.offset || 0); return [cx - n.width / 2, cx + n.width / 2]; });
+    if (topSpans.length === 1 && Math.abs(topSpans[0][0] + topSpans[0][1] - W) < 0.01) {
+      addOuter(request('h', { x: topSpans[0][0], y: H }, { x: topSpans[0][1], y: H }, { side: 'top' }));
+    } else if (topSpans.length) addChain('top', 'h', H, topSpans, W);
 
     // Embeddable elements: from the anchor to the element's own origin,
     // along each axis with a nonzero inset. An element sitting on an edge
@@ -665,7 +687,35 @@ const Dimensions = (() => {
       const best = place(req, specs);
       if (best.row !== undefined) rowsUsed[out.side] = Math.max(rowsUsed[out.side], best.row);
     }
-    outer.sort((r1, r2) => (r1.b - r1.a) - (r2.b - r2.a)).forEach(placeOuter);
+    // A chain: all its links on one row. Within the chain a label that
+    // would land on its neighbour's (a short link) goes to the other side.
+    function placeChain(ch){
+      const side = SIDES[ch.side];
+      let best = null, bestScore = Infinity;
+      for (let row = 0; row <= MAX_ROWS; row++){
+        let score = W_ROW * row;
+        if (score >= bestScore) break;
+        const L = side.base + side.dir * (OUTER_GAP + row * ROW_STEP);
+        const trial = { ...occ, texts: occ.texts.slice(), lines: occ.lines.slice(), dims: occ.dims.slice() };
+        const cands = [];
+        for (const link of ch.chain){
+          let c = candidate(link, L, side.dir);
+          if (cands.some(o => rectsOverlap(o.textRect, c.textRect))) c = candidate(link, L, -side.dir);
+          // Links of one chain share the line: not "parallel lines on top of each other".
+          score += penalty(c, { ...trial, dims: occ.dims }, geom, tableBounds, false, Infinity);
+          commit(c, trial);
+          cands.push(c);
+        }
+        if (score < bestScore) { bestScore = score; best = { row, cands }; }
+      }
+      for (const c of best.cands){
+        const out = commit(c, occ);
+        entries.push(...out.entries);
+        texts.push(...out.texts);
+      }
+      rowsUsed[ch.side] = Math.max(rowsUsed[ch.side], best.row);
+    }
+    outer.sort((r1, r2) => (r1.b - r1.a) - (r2.b - r2.a)).forEach(r => (r.chain ? placeChain(r) : placeOuter(r)));
     overall.forEach(placeOuter);
 
     for (const element of Elements.all()){
