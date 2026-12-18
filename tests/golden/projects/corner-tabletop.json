@@ -1,0 +1,77 @@
+{
+ "fileType": "tabletop-layout-project",
+ "version": 2,
+ "values": {
+  "orderNumber": "GOLDEN",
+  "rectW": "1800",
+  "rectH": "1000",
+  "rectThickness": "30",
+  "rTop": "0",
+  "rBottom": "50",
+  "rNotch": "50",
+  "tabletopShape": "corner",
+  "notchH": "50",
+  "notchBottom": "680",
+  "notchTop": "570",
+  "cornerSide": "right",
+  "cornerW": "1300",
+  "cornerD": "300",
+  "underframeType": "X2DM-PRO",
+  "underframeInsetH": "50",
+  "underframeInsetV": "0",
+  "dimensionsOn": true,
+  "woodTint": "wenge",
+  "frameArticle": "",
+  "orderExtras": "",
+  "orderComment": "",
+  "notchOn": false
+ },
+ "instances": {
+  "topNotches": [
+   {
+    "type": "tslot",
+    "width": 300,
+    "offset": 0,
+    "r": 5
+   }
+  ],
+  "pults": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "x2dmPro",
+    "anchor": "bottomRight",
+    "insetX": null,
+    "insetY": null
+   }
+  ],
+  "chargers": [],
+  "trays": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "HOOK",
+    "anchor": "top",
+    "insetX": 0,
+    "insetY": 150
+   }
+  ],
+  "pullouts": [],
+  "usbChargers": [],
+  "usbHubs": [],
+  "pcHolders": [],
+  "cablePockets": [],
+  "outletBlocks": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "color": "black",
+    "anchor": "topRight",
+    "insetX": 270,
+    "insetY": 90
+   }
+  ],
+  "phoneStands": [],
+  "lights": []
+ }
+}

@@ -1,0 +1,99 @@
+{
+ "fileType": "tabletop-layout-project",
+ "version": 2,
+ "values": {
+  "orderNumber": "GOLDEN",
+  "rectW": "1600",
+  "rectH": "800",
+  "rectThickness": "40",
+  "rTop": "5",
+  "rBottom": "50",
+  "rNotch": "50",
+  "tabletopShape": "trapezoid",
+  "notchH": "50",
+  "notchBottom": "680",
+  "notchTop": "570",
+  "notchShift": "0",
+  "cornerSide": "right",
+  "cornerW": "1000",
+  "cornerD": "300",
+  "trapW": "420",
+  "trapD": "140",
+  "trapR": "50",
+  "trapNotchOn": true,
+  "underframeType": "MoveDesk-MAX",
+  "underframeInsetH": "50",
+  "underframeInsetV": "-50",
+  "underframeShift": "0",
+  "cornerFrameLayout": "",
+  "cornerFrameInsetFront": "50",
+  "cornerFrameShift": "0",
+  "dimensionsOn": true,
+  "woodTint": "white",
+  "frameArticle": "DM70-WH",
+  "orderExtras": "",
+  "orderComment": "",
+  "notchOn": false
+ },
+ "instances": {
+  "topNotches": [
+   {
+    "type": "rect",
+    "width": 300,
+    "offset": 0,
+    "r": 5,
+    "dimensionsOn": true
+   }
+  ],
+  "pults": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "moveDeskMax",
+    "anchor": "bottomRight",
+    "insetX": null,
+    "insetY": null
+   },
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "moveDeskMax",
+    "anchor": "bottomLeft",
+    "insetX": null,
+    "insetY": null
+   }
+  ],
+  "chargers": [],
+  "trays": [],
+  "pullouts": [],
+  "usbChargers": [],
+  "usbHubs": [],
+  "pcHolders": [],
+  "cablePockets": [],
+  "outletBlocks": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "color": "black",
+    "anchor": "topLeft",
+    "insetX": null,
+    "insetY": 175,
+    "dimensionsOn": true
+   }
+  ],
+  "phoneStands": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "topRight",
+    "insetX": 300,
+    "insetY": 175,
+    "dimensionsOn": true
+   }
+  ],
+  "throughCutouts": [],
+  "lights": [],
+  "lightPsus": [],
+  "lightButtons": []
+ }
+}

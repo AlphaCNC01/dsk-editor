@@ -1,0 +1,26 @@
+{
+ "fileType": "tabletop-layout-project",
+ "version": 2,
+ "values": {
+  "rectW": "1800",
+  "rectH": "1400",
+  "rectThickness": "40",
+  "rTop": "5",
+  "rBottom": "50",
+  "rNotch": "50",
+  "tabletopShape": "rect",
+  "underframeInsetH": "50",
+  "underframeInsetV": "0",
+  "dimensionsOn": true,
+  "orderNumber": "GOLDEN",
+  "underframeType": "PE333"
+ },
+ "instances": {
+  "trays": [
+   {
+    "type": "80",
+    "anchor": "top"
+   }
+  ]
+ }
+}

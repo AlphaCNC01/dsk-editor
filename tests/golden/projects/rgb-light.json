@@ -1,0 +1,122 @@
+{
+ "fileType": "tabletop-layout-project",
+ "version": 2,
+ "values": {
+  "orderNumber": "GOLDEN",
+  "rectW": "1400",
+  "rectH": "700",
+  "rectThickness": "40",
+  "rTop": "5",
+  "rBottom": "50",
+  "rNotch": "50",
+  "tabletopShape": "ergo",
+  "notchH": "75",
+  "notchBottom": "750",
+  "notchTop": "600",
+  "notchShift": "0",
+  "cornerSide": "right",
+  "cornerW": "1000",
+  "cornerD": "300",
+  "trapW": "420",
+  "trapD": "140",
+  "trapR": "50",
+  "trapNotchOn": true,
+  "underframeType": "Rival-Home",
+  "underframeInsetH": "100",
+  "underframeInsetV": "0",
+  "underframeShift": "0",
+  "cornerFrameLayout": "",
+  "cornerFrameInsetFront": "50",
+  "cornerFrameShift": "0",
+  "dimensionsOn": true,
+  "woodTint": "natural",
+  "frameArticle": "",
+  "orderExtras": "",
+  "orderComment": "",
+  "notchOn": true
+ },
+ "instances": {
+  "topNotches": [
+   {
+    "type": "tslot",
+    "width": 300,
+    "offset": 0,
+    "r": 5,
+    "dimensionsOn": true
+   }
+  ],
+  "pults": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "rivalHome",
+    "anchor": "bottomRight",
+    "insetX": null,
+    "insetY": null
+   },
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "rivalHome",
+    "anchor": "bottomLeft",
+    "insetX": null,
+    "insetY": null
+   }
+  ],
+  "chargers": [
+   {
+    "rotation": 90,
+    "mirror": "none",
+    "pocketRotation": 0,
+    "engraving": false,
+    "anchor": "topRight",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": true,
+    "cableTarget": "tslot:0"
+   }
+  ],
+  "trays": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "HOOK",
+    "anchor": "top",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": true
+   }
+  ],
+  "pullouts": [],
+  "usbChargers": [],
+  "usbHubs": [],
+  "pcHolders": [],
+  "cablePockets": [],
+  "outletBlocks": [],
+  "phoneStands": [],
+  "throughCutouts": [],
+  "lights": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "bottom",
+    "insetX": null,
+    "insetY": 440,
+    "type": "rgb",
+    "dimensionsOn": true
+   }
+  ],
+  "lightPsus": [
+   {
+    "rotation": 90,
+    "mirror": "none",
+    "anchor": "right",
+    "insetX": 250,
+    "insetY": 0,
+    "type": "led",
+    "dimensionsOn": false
+   }
+  ],
+  "lightButtons": []
+ }
+}

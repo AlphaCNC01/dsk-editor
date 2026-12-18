@@ -1,0 +1,40 @@
+{
+ "fileType": "tabletop-layout-project",
+ "version": 2,
+ "values": {
+  "rectW": "1800",
+  "rectH": "1600",
+  "rectThickness": "40",
+  "rTop": "5",
+  "rBottom": "50",
+  "rNotch": "50",
+  "tabletopShape": "corner",
+  "underframeInsetH": "50",
+  "underframeInsetV": "0",
+  "dimensionsOn": true,
+  "orderNumber": "GOLDEN",
+  "underframeType": "PE334",
+  "cornerSide": "right",
+  "cornerW": "1000",
+  "cornerD": "400"
+ },
+ "instances": {
+  "pults": [
+   {
+    "type": "standard",
+    "anchor": "bottomLeft"
+   }
+  ],
+  "throughCutouts": [
+   {
+    "type": "rect",
+    "anchor": "center",
+    "insetX": -300,
+    "insetY": 300,
+    "width": 150,
+    "height": 60,
+    "radius": 10
+   }
+  ]
+ }
+}

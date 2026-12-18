@@ -1,0 +1,156 @@
+{
+ "fileType": "tabletop-layout-project",
+ "version": 2,
+ "values": {
+  "orderNumber": "GOLDEN",
+  "rectW": "1500",
+  "rectH": "700",
+  "rectThickness": "30",
+  "rTop": "5",
+  "rBottom": "50",
+  "rNotch": "50",
+  "notchOn": true,
+  "notchH": "75",
+  "notchBottom": "750",
+  "notchTop": "600",
+  "underframeType": "Rival-Home",
+  "underframeInsetH": "50",
+  "underframeInsetV": "0",
+  "dimensionsOn": true,
+  "schematicOn": true,
+  "woodTint": "natural"
+ },
+ "instances": {
+  "topNotches": [
+   {
+    "type": "tslot",
+    "width": 300,
+    "offset": -400,
+    "r": 5,
+    "dimensionsOn": true
+   },
+   {
+    "type": "rect",
+    "width": 300,
+    "offset": 400,
+    "r": 5,
+    "dimensionsOn": true
+   }
+  ],
+  "pults": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "embeddedUsb",
+    "anchor": "bottomRight",
+    "insetX": null,
+    "insetY": null,
+    "cableTarget": "bigPocket:0"
+   }
+  ],
+  "chargers": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "topLeft",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": true,
+    "cableTarget": "tslot:0"
+   }
+  ],
+  "trays": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "HOOK",
+    "anchor": "top",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": false
+   }
+  ],
+  "pullouts": [],
+  "usbChargers": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "bottomRight",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": true,
+    "cableTarget": "smallPocket:0"
+   }
+  ],
+  "usbHubs": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "bottomLeft",
+    "insetX": 290,
+    "insetY": null,
+    "dimensionsOn": true,
+    "cableTarget": "smallPocket:1"
+   }
+  ],
+  "pcHolders": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "bottomRight",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": false
+   }
+  ],
+  "cablePockets": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "small",
+    "anchor": "top",
+    "insetX": 265,
+    "insetY": null,
+    "dimensionsOn": false
+   },
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "small",
+    "anchor": "top",
+    "insetX": -265,
+    "insetY": null,
+    "dimensionsOn": false
+   },
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "big",
+    "anchor": "right",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": false
+   }
+  ],
+  "outletBlocks": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "topRight",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": true
+   }
+  ],
+  "phoneStands": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "topLeft",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": false
+   }
+  ]
+ }
+}

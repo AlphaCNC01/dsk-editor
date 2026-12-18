@@ -1,0 +1,43 @@
+{
+ "fileType": "tabletop-layout-project",
+ "version": 1,
+ "values": {
+  "orderNumber": "GOLDEN",
+  "rectW": "1500",
+  "rectH": "800",
+  "rectThickness": "30",
+  "rTop": "50",
+  "rBottom": "50",
+  "rNotch": "50",
+  "notchOn": false,
+  "notchH": "75",
+  "notchBottom": "750",
+  "notchTop": "600",
+  "underframeType": "60",
+  "underframeInsetH": "100",
+  "underframeInsetV": "0",
+  "dimensionsOn": true,
+  "schematicOn": true,
+  "woodTint": "natural"
+ },
+ "instances": {
+  "topNotches": [],
+  "pults": [],
+  "chargers": [],
+  "outletBlocks": [],
+  "phoneStands": [],
+  "trays": [],
+  "pullouts": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "bottom",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": false
+   }
+  ],
+  "usbChargers": [],
+  "cablePockets": []
+ }
+}

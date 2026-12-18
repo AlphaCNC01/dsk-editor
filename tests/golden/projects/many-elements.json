@@ -1,0 +1,180 @@
+{
+ "fileType": "tabletop-layout-project",
+ "version": 2,
+ "values": {
+  "orderNumber": "GOLDEN",
+  "rectW": "1200",
+  "rectH": "850",
+  "rectThickness": "40",
+  "rTop": "5",
+  "rBottom": "50",
+  "rNotch": "50",
+  "tabletopShape": "rect",
+  "notchH": "75",
+  "notchBottom": "750",
+  "notchTop": "600",
+  "notchShift": "0",
+  "cornerSide": "right",
+  "cornerW": "1000",
+  "cornerD": "300",
+  "trapW": "420",
+  "trapD": "140",
+  "trapR": "50",
+  "trapNotchOn": true,
+  "underframeType": "MoveDesk-MAX",
+  "underframeInsetH": "40",
+  "underframeInsetV": "0",
+  "underframeShift": "-10",
+  "cornerFrameLayout": "",
+  "cornerFrameInsetFront": "50",
+  "cornerFrameShift": "0",
+  "dimensionsOn": true,
+  "woodTint": "wenge",
+  "frameArticle": "",
+  "orderExtras": "",
+  "orderComment": "",
+  "notchOn": false
+ },
+ "instances": {
+  "topNotches": [
+   {
+    "type": "tslot",
+    "width": 250,
+    "offset": -12.5,
+    "r": 5,
+    "dimensionsOn": false
+   }
+  ],
+  "pults": [
+   {
+    "rotation": 90,
+    "mirror": "none",
+    "type": "moveDeskMax",
+    "anchor": "bottomRight",
+    "insetX": 0,
+    "insetY": 130,
+    "dimensionsOn": true,
+    "cableTarget": "bigPocket:0"
+   }
+  ],
+  "chargers": [
+   {
+    "rotation": 90,
+    "mirror": "none",
+    "anchor": "bottomLeft",
+    "insetX": 520,
+    "insetY": 460,
+    "cableTarget": "none",
+    "dimensionsOn": true
+   }
+  ],
+  "trays": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "HOOK",
+    "anchor": "top",
+    "insetX": -12.5,
+    "insetY": 130,
+    "dimensionsOn": false
+   }
+  ],
+  "pullouts": [],
+  "usbChargers": [],
+  "usbHubs": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "bottomLeft",
+    "insetX": 130,
+    "insetY": null,
+    "type": "standard",
+    "dimensionsOn": true,
+    "cableTarget": "bigPocket:0"
+   }
+  ],
+  "pcHolders": [
+   {
+    "rotation": 0,
+    "mirror": "vertical",
+    "anchor": "bottomLeft",
+    "insetX": null,
+    "insetY": 55,
+    "dimensionsOn": false,
+    "spacing": 440,
+    "pcDepth": 500
+   }
+  ],
+  "cablePockets": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "big",
+    "anchor": "left",
+    "insetX": 350,
+    "insetY": null,
+    "dimensionsOn": false
+   }
+  ],
+  "outletBlocks": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "color": "black",
+    "anchor": "topRight",
+    "insetX": 185,
+    "insetY": 60,
+    "dimensionsOn": false
+   }
+  ],
+  "phoneStands": [],
+  "throughCutouts": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "topLeft",
+    "insetX": 300,
+    "insetY": 250,
+    "type": "circle",
+    "dimensionsOn": true,
+    "diameter": 40
+   }
+  ],
+  "lights": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "top",
+    "insetX": null,
+    "insetY": null,
+    "type": "led",
+    "powerSupply": "",
+    "controller": "",
+    "button": "",
+    "dimensionsOn": true
+   }
+  ],
+  "lightPsus": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "right",
+    "insetX": 100,
+    "insetY": 0,
+    "type": "led",
+    "dimensionsOn": false
+   }
+  ],
+  "lightButtons": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "bottomRight",
+    "insetX": 100,
+    "insetY": 50,
+    "type": "bottom",
+    "dimensionsOn": true
+   }
+  ]
+ }
+}

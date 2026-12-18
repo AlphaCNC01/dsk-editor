@@ -1,0 +1,61 @@
+{
+ "fileType": "tabletop-layout-project",
+ "version": 2,
+ "values": {
+  "orderNumber": "GOLDEN",
+  "rectW": "1070",
+  "rectH": "600",
+  "rectThickness": "30",
+  "rTop": "50",
+  "rBottom": "50",
+  "rNotch": "50",
+  "notchOn": false,
+  "notchH": "75",
+  "notchBottom": "750",
+  "notchTop": "600",
+  "underframeType": "DMDF",
+  "underframeInsetH": "25",
+  "underframeInsetV": "25",
+  "dimensionsOn": true,
+  "schematicOn": true,
+  "woodTint": "natural"
+ },
+ "instances": {
+  "topNotches": [],
+  "pults": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "dmdf",
+    "anchor": "bottomRight",
+    "insetX": 130,
+    "insetY": null
+   },
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "dmdf",
+    "anchor": "bottomLeft",
+    "insetX": 130,
+    "insetY": null
+   }
+  ],
+  "chargers": [],
+  "outletBlocks": [],
+  "phoneStands": [],
+  "trays": [],
+  "pullouts": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "bottom",
+    "insetX": null,
+    "insetY": null,
+    "type": "drawer610",
+    "dimensionsOn": false
+   }
+  ],
+  "usbChargers": [],
+  "cablePockets": []
+ }
+}

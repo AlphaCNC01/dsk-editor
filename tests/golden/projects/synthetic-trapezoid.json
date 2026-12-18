@@ -1,0 +1,65 @@
+{
+ "fileType": "tabletop-layout-project",
+ "version": 2,
+ "values": {
+  "rectW": "1800",
+  "rectH": "800",
+  "rectThickness": "40",
+  "rTop": "5",
+  "rBottom": "50",
+  "rNotch": "50",
+  "tabletopShape": "trapezoid",
+  "underframeInsetH": "50",
+  "underframeInsetV": "0",
+  "dimensionsOn": true,
+  "orderNumber": "GOLDEN",
+  "underframeType": "Rival-Home",
+  "trapW": "300",
+  "trapD": "140",
+  "trapR": "50",
+  "trapNotchOn": true,
+  "notchH": "50",
+  "notchBottom": "680",
+  "notchTop": "570"
+ },
+ "instances": {
+  "pults": [
+   {
+    "type": "jetDeskEmbedded",
+    "anchor": "bottomRight",
+    "cableTarget": "bigPocket:0"
+   }
+  ],
+  "cablePockets": [
+   {
+    "type": "big",
+    "anchor": "right"
+   }
+  ],
+  "usbHubs": [
+   {
+    "type": "4usb",
+    "anchor": "bottomLeft"
+   }
+  ],
+  "lights": [
+   {
+    "type": "led",
+    "anchor": "top"
+   }
+  ],
+  "lightPsus": [
+   {
+    "anchor": "right",
+    "insetX": 500
+   }
+  ],
+  "lightButtons": [
+   {
+    "type": "edge",
+    "anchor": "bottomLeft",
+    "insetX": 450
+   }
+  ]
+ }
+}

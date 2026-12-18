@@ -1,0 +1,100 @@
+{
+ "fileType": "tabletop-layout-project",
+ "version": 1,
+ "values": {
+  "orderNumber": "GOLDEN",
+  "rectW": "1600",
+  "rectH": "800",
+  "rectThickness": "30",
+  "rTop": "5",
+  "rBottom": "4",
+  "rNotch": "50",
+  "notchOn": true,
+  "notchH": "50",
+  "notchBottom": "640",
+  "notchTop": "520",
+  "underframeType": "70",
+  "underframeInsetH": "50",
+  "underframeInsetV": "0",
+  "dimensionsOn": true,
+  "schematicOn": true,
+  "woodTint": "natural"
+ },
+ "instances": {
+  "topNotches": [
+   {
+    "type": "tslot",
+    "width": 300,
+    "offset": 0,
+    "r": 5,
+    "dimensionsOn": true
+   }
+  ],
+  "pults": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "standard",
+    "anchor": "bottomRight",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": true
+   },
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "standard",
+    "anchor": "bottomLeft",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": true
+   }
+  ],
+  "chargers": [],
+  "outletBlocks": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "topRight",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": true
+   }
+  ],
+  "phoneStands": [],
+  "trays": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "60",
+    "anchor": "top",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": false
+   }
+  ],
+  "pullouts": [],
+  "usbChargers": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "bottomRight",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": true,
+    "cableTarget": "smallPocket:0"
+   }
+  ],
+  "cablePockets": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "small",
+    "anchor": "top",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": false
+   }
+  ]
+ }
+}

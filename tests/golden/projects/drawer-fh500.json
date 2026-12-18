@@ -1,0 +1,81 @@
+{
+ "fileType": "tabletop-layout-project",
+ "version": 2,
+ "values": {
+  "orderNumber": "GOLDEN",
+  "rectW": "1500",
+  "rectH": "700",
+  "rectThickness": "30",
+  "rTop": "5",
+  "rBottom": "50",
+  "rNotch": "50",
+  "notchOn": true,
+  "notchH": "50",
+  "notchBottom": "630",
+  "notchTop": "530",
+  "underframeType": "MoveDesk-MAX",
+  "underframeInsetH": "50",
+  "underframeInsetV": "47.5",
+  "dimensionsOn": true,
+  "schematicOn": true,
+  "woodTint": "natural"
+ },
+ "instances": {
+  "topNotches": [
+   {
+    "type": "tslot",
+    "width": 300,
+    "offset": 0,
+    "r": 5,
+    "dimensionsOn": true
+   }
+  ],
+  "pults": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "moveDeskMax",
+    "anchor": "bottomRight",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": true
+   },
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "moveDeskMax",
+    "anchor": "bottomLeft",
+    "insetX": null,
+    "insetY": null,
+    "dimensionsOn": true
+   }
+  ],
+  "chargers": [],
+  "outletBlocks": [],
+  "phoneStands": [],
+  "trays": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "type": "HOOK",
+    "anchor": "right",
+    "insetX": 430,
+    "insetY": 200,
+    "dimensionsOn": false
+   }
+  ],
+  "pullouts": [
+   {
+    "rotation": 0,
+    "mirror": "none",
+    "anchor": "bottom",
+    "insetX": null,
+    "insetY": null,
+    "type": "fh500",
+    "dimensionsOn": false
+   }
+  ],
+  "usbChargers": [],
+  "cablePockets": []
+ }
+}
