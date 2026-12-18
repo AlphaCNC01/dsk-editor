@@ -302,10 +302,12 @@ const Validate = (() => {
     // 5. Cable channels asked for but not routed (no way around the rest).
     const channels = Elements.all().find(e => e.id === 'cableChannels');
     if (channels && channels.requests) {
-      const drawn = new Set([...groups.values()]
-        .filter(g => g.entries.some(e => CHANNEL_LAYERS.has(e.layer))).map(g => g.id));
+      // channels drawn per element (an element may ask for several: cableNodes)
+      const drawn = new Map([...groups.values()].map(g => [g.id,
+        g.entries.filter(e => e.layer === 'CABLE_CHANNEL_4' || e.layer === 'CABLE_CHANNEL_5_5').length]));
       for (const r of channels.requests(p)) {
-        if (drawn.has(sourceId(r.owner))) continue;
+        const id = sourceId(r.owner);
+        if (drawn.get(id) > 0) { drawn.set(id, drawn.get(id) - 1); continue; }
         add('error', 'channel', `${nameOf(r.owner)}: кабель-канал не проложен — не нашлось пути до цели.`, [r.owner],
           { x: Math.round(r.source.x), y: Math.round(r.source.y) });
       }

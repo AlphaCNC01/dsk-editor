@@ -41,8 +41,9 @@ const Canvas = (() => {
       }
     });
     const v = Doc.variant();
-    if (v && v.cableNode && v.cableNode.dir) {
-      const { x, y, dir } = v.cableNode, k = 12 / Viewport.scale();
+    for (const n of v ? (v.cableNodes || (v.cableNode ? [v.cableNode] : [])) : []) {
+      if (!n || !n.dir) continue;
+      const { x, y, dir } = n, k = 12 / Viewport.scale();
       html += `<path class="cable-node" d="M${x} ${y}L${x + dir.x * k * 2} ${y + dir.y * k * 2}"/>` +
               `<circle class="cable-node" cx="${x}" cy="${y}" r="${k / 3}"/>`;
     }

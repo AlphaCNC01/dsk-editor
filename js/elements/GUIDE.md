@@ -209,7 +209,9 @@ to prefer `rect`/`circle`/`slot`/`hole` over `path`.
 
 An element can be a channel **source** or **target** through its variant's
 `cableNode` (`{x, y, dir: {x, y}}`, local space: where the channel starts and
-in which direction it leaves).
+in which direction it leaves). A source with several cables lists them in
+`cableNodes: [{x, y, dir}, ...]` instead: one channel from each, all to the
+instance's one target (the JetDesk pult's three cables).
 
 - Target: `resolveCableTargets` in `js/elements/logic/cable-channels.js`
   understands `'tslot:<n>'` and `'smallPocket:<n>'` / `'bigPocket:<n>'` and

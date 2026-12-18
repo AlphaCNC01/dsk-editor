@@ -123,7 +123,7 @@ const Ops = (() => {
     }
     Doc.change(vr => {
       vr.shapes = vr.shapes.map(s => ShapeOps.move(s, -p.x, -p.y));
-      if (vr.cableNode) { vr.cableNode.x = ShapeOps.round(vr.cableNode.x - p.x); vr.cableNode.y = ShapeOps.round(vr.cableNode.y - p.y); }
+      for (const n of vr.cableNodes || (vr.cableNode ? [vr.cableNode] : [])) { n.x = ShapeOps.round(n.x - p.x); n.y = ShapeOps.round(n.y - p.y); }
     });
     return p;
   }

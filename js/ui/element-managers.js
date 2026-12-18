@@ -129,9 +129,9 @@
       insetX: pultInsetX,
       insetY: frontInsetY(pultInsetX)
     },
-    // Only the built-in pults (embeddedUsb, jetDeskEmbedded) have a pocket to route a
-    // channel from (see the pult element's own cableNode, defined only on
-    // that variant) — Standard has nothing for a channel to start at.
+    // Only the built-in pults have a pocket to route channels from (their
+    // cableNode / cableNodes: embeddedUsb one, jetDeskEmbedded three) —
+    // Standard has nothing for a channel to start at.
     cableTargetLabel: 'Кабель-канал',
     cableTargetWhen: (inst) => inst.type === 'embeddedUsb' || inst.type === 'jetDeskEmbedded'
   });

@@ -103,7 +103,9 @@ Elements.register((() => {
     return [];
   }
 
-  // One routing request per source instance that has a target: its node,
+  // One routing request per source instance that has a target and per
+  // node of its variant (`cableNode`, or `cableNodes` for a part with
+  // several cables, each to the same target: the JetDesk pult): the node,
   // the candidate target nodes, and the channel's width/layer (fixed per
   // SOURCE element, see the top comment).
   // `key` (the instances' params key) tags the channel with the instance
@@ -112,14 +114,17 @@ Elements.register((() => {
     (p[key] || []).forEach((instance, index) => {
       if (!instance.cableTarget || instance.cableTarget === 'none') return;
       const variant = sourceVariantsById[instance.type] || sourceVariantsById.standard;
-      if (!variant || !variant.cableNode) return;
+      const nodes = variant && (variant.cableNodes || (variant.cableNode ? [variant.cableNode] : []));
+      if (!nodes || !nodes.length) return;
       const targets = resolveCableTargets(instance.cableTarget, p);
       if (!targets.length) return; // chosen target no longer exists — skip, don't fall back
-      const n = pocketLocal(variant.cableNode, instance);
-      const sourcePt = embeddableLocalToWorld(n, instance, p);
-      const sourceDir = embeddableLocalDirToWorld(n.dir, instance, p);
-      const startDepth = n.depth != null ? { depth: n.depth, depthAnchor: n.depthAnchor || 'bottom', rampLength: n.rampLength } : null;
-      requests.push({ source: { x: sourcePt.x, y: sourcePt.y, dir: sourceDir }, targets, width, layer, owner: { key, index }, cableTarget: instance.cableTarget, startDepth, connectors: n.connectors || null, straight: connectorStretches(n.connectors) });
+      for (const node of nodes) {
+        const n = pocketLocal(node, instance);
+        const sourcePt = embeddableLocalToWorld(n, instance, p);
+        const sourceDir = embeddableLocalDirToWorld(n.dir, instance, p);
+        const startDepth = n.depth != null ? { depth: n.depth, depthAnchor: n.depthAnchor || 'bottom', rampLength: n.rampLength } : null;
+        requests.push({ source: { x: sourcePt.x, y: sourcePt.y, dir: sourceDir }, targets, width, layer, owner: { key, index }, cableTarget: instance.cableTarget, startDepth, connectors: n.connectors || null, straight: connectorStretches(n.connectors) });
+      }
     });
   }
 
