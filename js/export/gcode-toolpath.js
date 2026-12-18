@@ -420,7 +420,76 @@ const GCodeToolpath = (() => {
     return moves;
   }
 
+  // ---- A cable channel's dip under a groove (CABLE_CHANNEL_DIP) -----------
+  // `pts`: the channel's centerline over the dip's stretch, machine space.
+  // The floor is the channel's own (baseDepth, already cut by the channel:
+  // the dip layer has a higher `order`) at both ends, slopes evenly down to
+  // `depth` by flat[0] (mm along), stays there to flat[1] and slopes back up
+  // to the end. The tool goes down in the channel at the stretch's start;
+  // each pass runs out and back along the two rails (or the centerline when
+  // the tool is as wide as the channel) over the part still deeper than the
+  // previous pass, at most tool.depthPerPass below it, following the slopes;
+  // between passes it moves along the channel at its own depth. Returns null
+  // if the tool is wider than the channel.
+  function dipMoves(pts, dip, cut){
+    const { width, baseDepth, depth, flat } = dip;
+    const { thickness, tool } = cut;
+    const r = tool.diameter / 2, o = width / 2 - r;
+    if (o < -1e-6 || pts.length < 2 || !(depth > baseDepth)) return null;
+    const C = [{ x: pts[0].x, y: pts[0].y, s: 0 }];
+    for (let i = 1; i < pts.length; i++) C.push({ x: pts[i].x, y: pts[i].y, s: C[C.length - 1].s + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) });
+    const total = C[C.length - 1].s;
+    const [f0, f1] = [Math.max(0, Math.min(total, flat[0])), Math.max(0, Math.min(total, flat[1]))];
+    const span = depth - baseDepth;
+    const floorAt = (sv) => sv < f0 ? baseDepth + span * (f0 > 0 ? sv / f0 : 1)
+      : sv > f1 ? baseDepth + span * (total > f1 ? (total - sv) / (total - f1) : 1) : depth;
+    // where the floor slopes through depth d, on the way down / up
+    const downAt = (d) => f0 * (d - baseDepth) / span;
+    const upAt = (d) => total - (total - f1) * (d - baseDepth) / span;
+    const pointAt = (sv) => {
+      for (let i = 1; i < C.length; i++) if (C[i].s >= sv - 1e-9) {
+        const a = C[i - 1], b = C[i], t = (sv - a.s) / ((b.s - a.s) || 1);
+        return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, s: sv };
+      }
+      return C[C.length - 1];
+    };
+    const clip = (s0, s1, extra) => {
+      const out = [pointAt(s0)];
+      for (const q of C) if (q.s > s0 + 1e-6 && q.s < s1 - 1e-6) out.push(q);
+      for (const sv of extra) if (sv > s0 + 1e-6 && sv < s1 - 1e-6 && !out.some(q => Math.abs(q.s - sv) < 1e-6)) out.push(pointAt(sv));
+      out.push(pointAt(s1));
+      return out.sort((a, b) => a.s - b.s);
+    };
+    const rail = (line, side) => line.map((q) => {
+      const a = pointAt(Math.max(0, q.s - 0.5)), b = pointAt(Math.min(total, q.s + 0.5));
+      const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
+      return { x: q.x - dy / l * o * side, y: q.y + dx / l * o * side, s: q.s };
+    });
+    const zOf = (d) => Geo.cleanRound(thickness - d, 3);
+    const n = Math.max(1, Math.ceil(span / tool.depthPerPass - 1e-9));
+    const moves = [];
+    let prev = baseDepth, at = null;
+    for (let k = 1; k <= n; k++){
+      const d = k === n ? depth : baseDepth + span * k / n;
+      const s0 = downAt(prev), s1 = upAt(prev);
+      const line = clip(s0, s1, [downAt(d), upAt(d), f0, f1]);
+      const loop = o > 1e-6 ? rail(line, 1).concat(rail(line, -1).reverse()) : line.concat(line.slice(0, -1).reverse());
+      if (k === 1) {
+        moves.push({ t: 'rapid', x: loop[0].x, y: loop[0].y }, { t: 'rapid', z: thickness + 2 });
+        moves.push({ t: 'line', z: zOf(baseDepth), f: cut.feed });
+      } else {
+        // along the channel at its own depth, to where this pass starts
+        for (const q of rail(clip(at, s0, []), 1).slice(1)) moves.push({ t: 'line', x: q.x, y: q.y, z: zOf(baseDepth) });
+      }
+      for (const q of loop.slice(1).concat([loop[0]])) moves.push({ t: 'line', x: q.x, y: q.y, z: zOf(Math.min(d, floorAt(q.s))) });
+      moves.push({ t: 'line', z: zOf(baseDepth) });
+      prev = d; at = s0;
+    }
+    moves.push({ t: 'rapid', z: cut.safeZ });
+    return moves;
+  }
+
   return {
-    toolpathMoves, ringGroupMoves, rasterPocketMoves, rampMoves,
+    toolpathMoves, ringGroupMoves, rasterPocketMoves, rampMoves, dipMoves,
   };
 })();

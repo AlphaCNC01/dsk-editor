@@ -25,6 +25,14 @@
 //     laid out: OBSTACLE_CLEAR / CHANNEL_CLEAR. These are soft: crossing one
 //     costs SOFT_COST per mm, so the route goes around whenever it can at
 //     all, and a channel still exists when it can't.
+//   - grooves a channel may pass under (the crossings passed in: the light's
+//     groove, see Layers' channelCrossing): CROSS_COST per mm within the
+//     same clearance (CROSS_SLANT_COST more per mm for a diagonal step):
+//     little enough to cross over instead of going around (and to keep the
+//     search quick), enough not to run along one; square across rather
+//     than slantwise; no turns there, so a channel crosses in one straight
+//     leg. The caller deepens the channel
+//     where it crosses (js/elements/logic/cable-channels.js).
 // Right at its own two ends a channel is exempt from the edge (a T-slot's
 // entry point is on the outline) and from the feature it starts or ends in.
 // Channels are laid out shortest first; every later one avoids the earlier
@@ -46,6 +54,8 @@ const ChannelRouter = (() => {
   // (off-grid) source/target shifts an end leg by up to as much again.
   const MARGIN = GRID * 0.75;
   const SOFT_COST = 60;          // per mm, on top of the length itself
+  const CROSS_COST = 1;          // per mm, near a groove the channel may pass under
+  const CROSS_SLANT_COST = 3;    // per mm more for a diagonal step there
   const TURN_COST = [0, 30, 70]; // 0, 45, 90 deg
   const FIELD_CAP = 25;          // distances beyond this are never needed (largest keep-out + slack)
   const LEG_STEPS = Math.round(MIN_LEG / GRID);
@@ -295,7 +305,7 @@ const ChannelRouter = (() => {
       const i = k % nx, j = (k - i) / nx;
       for (let d = 0; d < 8; d++) {
         const t = turnSteps(hd, d);
-        if (t > 2 || (t > 0 && run < LEG_STEPS)) continue;
+        if (t > 2 || (t > 0 && (run < LEG_STEPS || cost[k] === CROSS_COST))) continue;
         const ni = i + DIRS[d][0], nj = j + DIRS[d][1];
         if (ni < 0 || nj < 0 || ni >= nx || nj >= ny) continue;
         const nk = nj * nx + ni;
@@ -304,7 +314,7 @@ const ChannelRouter = (() => {
         const nrun = t > 0 ? 1 : Math.min(run + 1, LEG_STEPS);
         const ns = (nk * 8 + d) * RUNS + nrun;
         if (closed[ns] === id) continue;
-        const nc = gs + ((d & 1) ? GRID * Math.SQRT2 : GRID) * (1 + extra) + TURN_COST[t];
+        const nc = gs + ((d & 1) ? GRID * Math.SQRT2 * (1 + extra + (extra === CROSS_COST ? CROSS_SLANT_COST : 0)) : GRID * (1 + extra)) + TURN_COST[t];
         // A state at the same node and heading with at least as long a
         // straight run behind it, reached no dearer, can do all this one can.
         let dominated = false;
@@ -406,24 +416,25 @@ const ChannelRouter = (() => {
 
   // requests: [{ source: {x,y,dir}, targets: [{x,y,dir}, ...], width }]
   // obstacles: closed polygons [{x,y}, ...] (tessellated, world space);
-  // outlines: the tabletop's outline polygon(s).
+  // outlines: the tabletop's outline polygon(s); crossings: polygons the
+  // channels may pass under (optional, same form as obstacles).
   // Returns { contour, path } per request (same order): the groove contour
   // and its centerline from the source on; null for a request without
   // targets. The drawing is built several times per
   // redraw (preview, dimensions, exports) with the same input, so the last
   // few results are kept.
   const memo = [];
-  function route(requests, obstacles, outlines){
-    const key = JSON.stringify([requests, obstacles, outlines]);
+  function route(requests, obstacles, outlines, crossings = []){
+    const key = JSON.stringify([requests, obstacles, outlines, crossings]);
     const hit = memo.find(m => m.key === key);
     if (hit) return hit.results;
-    const results = routeAll(requests, obstacles, outlines);
+    const results = routeAll(requests, obstacles, outlines, crossings);
     memo.unshift({ key, results });
     memo.length = Math.min(memo.length, 4);
     return results;
   }
 
-  function routeAll(requests, obstacles, outlines){
+  function routeAll(requests, obstacles, outlines, crossings){
     const results = requests.map(() => null);
     if (!requests.length) return results;
     const fallback = (r) => Routing.channel(r.source, nearest(r.source, r.targets), r.width);
@@ -435,6 +446,8 @@ const ChannelRouter = (() => {
     const edge = edgeField(grid, outlines);
     const obst = new Float32Array(grid.n).fill(FIELD_CAP);
     addPolygons(grid, obst, obstacles);
+    const cross = new Float32Array(grid.n).fill(FIELD_CAP);
+    addPolygons(grid, cross, crossings);
     const chan = new Float32Array(grid.n).fill(FIELD_CAP); // channels laid out so far
     const boxes = obstacles.map(P => {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -452,7 +465,7 @@ const ChannelRouter = (() => {
       const needEdge = EDGE_CLEAR + hw + MARGIN, needObst = OBSTACLE_CLEAR + hw + MARGIN, needChan = CHANNEL_CLEAR + hw + MARGIN;
       const cost = new Float32Array(grid.n);
       for (let k = 0; k < grid.n; k++) {
-        cost[k] = edge[k] < needEdge ? Infinity : (obst[k] < needObst || chan[k] < needChan) ? SOFT_COST : 0;
+        cost[k] = edge[k] < needEdge ? Infinity : (obst[k] < needObst || chan[k] < needChan) ? SOFT_COST : cross[k] < needObst ? CROSS_COST : 0;
       }
       starts.forEach((st, o) => {
         if (o === idx) return;

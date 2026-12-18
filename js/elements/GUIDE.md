@@ -229,6 +229,11 @@ in which direction it leaves).
   underside or cut through (a new element's layers count automatically,
   unless listed in `NOT_OBSTACLE` in `cable-channels.js` or cut from the top),
   15 mm from the edge and 8 mm from other features and channels.
+- A groove on a layer with `channelCrossing: true` in `js/core/layers.js` (the light's
+  `LIGHT_GROOVE`) is not an obstacle: a channel crosses it in one straight leg, square across
+  where it can, and dips under it — layer `CABLE_CHANNEL_DIP` (drawn), the channel's floor
+  sloping down by the groove's depth (slope `DIP_SLOPE` in `cable-channels.js`, ~1:6.7),
+  flat under the groove, and back up.
 
 ## Top notches
 

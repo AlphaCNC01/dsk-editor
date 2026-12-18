@@ -86,10 +86,13 @@ const Validate = (() => {
   // milled layer, null for a drawn-only one (outline, bought parts,
   // dimensions, CNC duplicates). A layer without machining data yet (the
   // 4usb hub's pocket) counts as a bottom pocket of unknown depth.
-  const CHANNEL_LAYERS = new Set(['CABLE_CHANNEL_4', 'CABLE_CHANNEL_5_5']);
+  // (a channel's dip under a groove counts with its channel: the depth is
+  // the entry's own, see the dip check below)
+  const CHANNEL_LAYERS = new Set(['CABLE_CHANNEL_4', 'CABLE_CHANNEL_5_5', 'CABLE_CHANNEL_DIP']);
   function cutOf(layer, thickness){
     const def = Layers.get(layer);
     if (!def || def.cnc || layer === 'OUTLINE' || layer === 'DIMENSIONS') return null;
+    if (def.machining && def.machining.millType === 'dip') return null;
     if (!def.machining) return /POCKET$/.test(layer) ? { side: 'bottom', depth: null, through: false } : null;
     const m = def.machining;
     const depth = depthOf(m, thickness);
@@ -252,6 +255,24 @@ const Validate = (() => {
             ? `${nameOf(x.source)} (сверху) и ${nameOf(y.source)} (снизу) прорежут столешницу насквозь.`
             : `Между ${nameOf(x.source)} (сверху) и ${nameOf(y.source)} (снизу) остаётся ${wall} мм.`, [x.source, y.source], centerOf(both));
         }
+      }
+    }
+
+    // 3b. A top pocket over a cable channel's dip under a groove (the dip
+    // goes deeper than the channel itself).
+    for (const g of elements) for (const e of g.entries) {
+      if (!e.dip) continue;
+      const dip = [toPath(e.contour)];
+      for (const o of elements) {
+        const mo = mills.get(o.id);
+        if (!mo.top.length) continue;
+        const both = intersect(mo.top, dip);
+        if (areaOf(both) < MIN_AREA) continue;
+        const wall = Math.round((T - mo.topDepth - e.dip.depth) * 10) / 10;
+        if (wall >= MIN_WALL) continue;
+        add('error', 'wall', wall <= 0
+          ? `${nameOf(o.source)} (сверху) и углубление кабель-канала (${nameOf(g.source)}) под пазом прорежут столешницу насквозь.`
+          : `Между ${nameOf(o.source)} (сверху) и углублением кабель-канала (${nameOf(g.source)}) под пазом остаётся ${wall} мм.`, [o.source, g.source], centerOf(both));
       }
     }
 

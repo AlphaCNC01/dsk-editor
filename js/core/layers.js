@@ -110,6 +110,11 @@ const Layers = (() => {
   //   millType 'ramp' — a cable channel's sloped start (CABLE_CHANNEL_RAMP):
   //                no depth of its own, the entry carries it (see
   //                js/elements/logic/cable-channels.js)
+  //   millType 'dip' — a cable channel's dip under a groove it crosses
+  //                (CABLE_CHANNEL_DIP): gently down, along, gently up; no
+  //                depth of its own, the entry carries it (same file)
+  //   channelCrossing — (layer level) true: cable channels may cross this
+  //                groove, passing under it in a dip (the light's groove)
   //   cnc        — (layer level, not inside `machining`) true: a layer
   //                that exists only for G-code, hidden everywhere else
   // DIMENSIONS has no `machining` — it's pure on-screen/on-paper
@@ -265,8 +270,16 @@ const Layers = (() => {
     style: { stroke: '#e0a84a', fillOpacity: 0.15, strokeWidth: 1.5, dashed: true },
     machining: { side: 'bottom', depth: 15, depthAnchor: 'bottom', millType: 'pocket', entry: 'spiral' } },
 
-  // 15.5 mm wide groove the light's 18 mm profile sits in (js/elements/light.js)
-  LIGHT_GROOVE: { name: 'LIGHT_GROOVE', color: 4,
+  // where a channel passes under a groove (channelCrossing): the channel
+  // deepened by the groove's own depth, sloping down to it and back up
+  // (js/elements/logic/cable-channels.js); its contour is that stretch
+  CABLE_CHANNEL_DIP: { name: 'CABLE_CHANNEL_DIP', color: 4,
+    style: { stroke: '#e0a84a', fillOpacity: 0.45, strokeWidth: 1, dashed: true },
+    machining: { side: 'bottom', millType: 'dip', order: 2, tool: '4x22' } },
+
+  // 15.5 mm wide groove the light's 18 mm profile sits in (js/elements/light.js);
+  // cable channels pass under it (channelCrossing)
+  LIGHT_GROOVE: { name: 'LIGHT_GROOVE', color: 4, channelCrossing: true,
     style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
     machining: { side: 'bottom', depth: 6, depthAnchor: 'bottom', millType: 'pocket', entry: 'zigzag' } },
 

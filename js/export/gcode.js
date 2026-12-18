@@ -57,7 +57,7 @@ const ExportGCode = (() => {
   const { TOOLS, pickTool, resolveDepth, feedFor, safeZ: profileSafeZ } = GCodeProfile;
   const { toMachineShape, toMachineDirection, toMachinePoint } = GCodeMachine;
   const { buildShapePaths } = GCodeOffset;
-  const { toolpathMoves, ringGroupMoves, rasterPocketMoves, rampMoves } = GCodeToolpath;
+  const { toolpathMoves, ringGroupMoves, rasterPocketMoves, rampMoves, dipMoves } = GCodeToolpath;
 
   // --------------------------------------------------------------------
   // Top-level: entries -> grouped files
@@ -164,8 +164,8 @@ const ExportGCode = (() => {
       if (!machining || machining.depth === 'none') continue;
       if (entry.closed === false) continue; // open reference lines only
 
-      if (machining.millType === 'ramp') {
-        const r = rampItem(entry, machining, p, safeZ);
+      if (machining.millType === 'ramp' || machining.millType === 'dip') {
+        const r = machining.millType === 'ramp' ? rampItem(entry, machining, p, safeZ) : dipItem(entry, machining, p, safeZ);
         if (!r) continue;
         if (r.warning) warnings.push(r.warning);
         const key = machining.side + '|' + r.tool.id;
@@ -252,6 +252,26 @@ const ExportGCode = (() => {
     const warning = startDepth > tool.fluteLength + 1e-6
       ? `Слой ${entry.layer}: глубина ${Geo.cleanRound(startDepth, 2)} мм больше длины режущей части фрезы ф${tool.diameter}х${tool.fluteLength}` : null;
     return { path: { moves, start: moves[0] }, targetZ: Geo.cleanRound(thickness - startDepth, 3), tool, warning };
+  }
+
+  // A channel's dip under a groove it crosses (CABLE_CHANNEL_DIP, see
+  // js/elements/logic/cable-channels.js): down from the channel's own
+  // depth to the dip's and back up. Null when there is nothing to cut.
+  function dipItem(entry, machining, p, safeZ){
+    const { W, H, thickness } = p;
+    const side = machining.side;
+    const dip = entry.dip;
+    const baseDepth = resolveDepth({ side, depth: dip.baseDepth, depthAnchor: 'bottom' }, thickness).cutDepthMM;
+    const depth = resolveDepth({ side, depth: dip.depth, depthAnchor: 'bottom' }, thickness).cutDepthMM;
+    if (depth <= baseDepth + 1e-6) return null;
+    const tool = TOOLS[machining.tool] || pickTool(depth, thickness);
+    const pts = dip.path.map(q => toMachinePoint(q.x, q.y, side, W, H));
+    const cut = { thickness, tool, safeZ, feed: feedFor(tool, entry.layer) };
+    const moves = dipMoves(pts, { width: dip.width, baseDepth, depth, flat: dip.flat }, cut);
+    if (!moves) return { warning: `Слой ${entry.layer}: фреза ф${tool.diameter} шире канала ${dip.width} мм, углубление под пазом не построено` };
+    const warning = depth > tool.fluteLength + 1e-6
+      ? `Слой ${entry.layer}: глубина ${Geo.cleanRound(depth, 2)} мм больше длины режущей части фрезы ф${tool.diameter}х${tool.fluteLength}` : null;
+    return { path: { moves, start: moves[0] }, targetZ: Geo.cleanRound(thickness - depth, 3), tool, warning };
   }
 
   // Bits of one diameter on one side make one program, on the longest of
