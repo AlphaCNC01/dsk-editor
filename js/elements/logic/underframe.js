@@ -143,7 +143,7 @@ Elements.register((() => {
     const g = cornerGeometry(p);
     const arms = { back: Math.round(g.back), side: Math.round(g.sideArm) };
     const ranges = data.armRanges || [];
-    const name = data.sku || p.underframeType;
+    const name = [data.sku, data.supplierSku].filter(Boolean).join(' ') || p.underframeType;
     const fits = (len, r) => len >= r[0] && len <= r[1];
     let message = null;
     if (ranges.length === 2) {
@@ -151,7 +151,7 @@ Elements.register((() => {
         || (fits(arms.back, ranges[1]) && fits(arms.side, ranges[0]));
       if (!ok) {
         const r = ranges.map(x => `${x[0]}–${x[1]}`).join(' и ');
-        message = `Рама ${name} не встаёт: луч вдоль задней кромки ${arms.back} мм, боковой ${arms.side} мм, а лучи раздвигаются ${r} мм (от оси угловой стойки до края крайней опоры). Измените отступы или выберите другое подстолье.`;
+        message = `Рама ${name} не встаёт: луч вдоль задней кромки ${arms.back} мм, боковой ${arms.side} мм, а лучи раздвигаются ${r} мм (от пересечения осей лучей до края крайней опоры). Измените отступы или выберите другое подстолье.`;
       }
     }
     return { width: null, arms, ranges, min: null, max: null, message };
@@ -179,6 +179,9 @@ const UNDERFRAME_DEFAULT_TYPE = 'Rival-Home';
     const option = document.createElement('option');
     option.value = key;
     option.textContent = v.sku && v.label ? `${v.sku} — ${v.label}` : (v.label || v.sku || key);
+    // Retired (hidden) variant: not offered in the list, but a project
+    // that has it still selects and shows it.
+    option.hidden = !!v.hidden;
     select.appendChild(option);
   }
   select.value = (previousValue && previousValue !== 'none') ? previousValue : UNDERFRAME_DEFAULT_TYPE;

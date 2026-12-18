@@ -84,7 +84,10 @@ const ConfiguratorImport = (() => {
     [/\bRH60\b/i, 'Rival-Home'],
     [/\bVL70\b|X2DM-?PRO/i, 'X2DM-PRO'],
     [/\bDMDF\b/i, 'DMDF'],
-    [/\bLC-BK\b|\bPE333\b/i, 'PE333'],
+    // Corner frame LC (the suffix is the colour: LC-BK). ERP doesn't tell the
+    // versions apart: an order gets the current one, PE334.
+    [/\bPE333\b/i, 'PE333'],
+    [/\bPE334\b|\bLC-[A-Z]{1,3}\b/i, 'PE334'],
   ];
 
   // USB hub types of the configurator -> our variants. A type that isn't
@@ -104,7 +107,7 @@ const ConfiguratorImport = (() => {
   const PULT_BY_UNDERFRAME = {
     '60': 'standard', '70': 'standard', 'MoveDesk-MAX': 'moveDeskMax', 'MoveDesk-Opti': 'moveDeskMax',
     'Rival-Home': 'rivalHome', 'DMDF': 'dmdf', 'X2DM-PRO': 'x2dmPro',
-    'PE333': 'standard', // StolStoya: pult ST
+    'PE333': 'standard', 'PE334': 'standard', // StolStoya: pult ST
   };
 
   // fy of embedded parts is a fraction of the tabletop depth, measured from
