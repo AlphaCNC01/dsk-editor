@@ -75,32 +75,23 @@ Elements.register((() => {
   // range for the CURRENT project): the caller then skips the channel,
   // exactly like an unset/'none' target.
   function resolveCableTargets(cableTarget, p){
-    if (!cableTarget || cableTarget === 'none') return [];
-    // 'tslot:<n>' — the n-th T-slot notch (0-based, counting only among
-    // topNotches entries of type 'tslot' — see allTSlotEntryPoints in
-    // tabletop.js and its matching updateCableTargetOptions counter in
-    // field-helpers.js): both of its entry points.
-    const tSlotMatch = /^tslot:(\d+)$/.exec(cableTarget);
-    if (tSlotMatch) {
-      const tSlot = allTSlotEntryPoints(p)[parseInt(tSlotMatch[1], 10)];
-      return tSlot ? [tSlot.left, tSlot.right] : [];
+    const target = cableTarget && CableTargets.find(p, cableTarget);
+    if (!target) return [];
+    // a T-slot: both of its entry points
+    if (target.kind === 'tslot') {
+      const { left, right } = tSlotEntryPoints({ ...target.item, __H: p.H }, p.W);
+      return [left, right];
     }
-    const pocketMatch = /^(small|big)Pocket:(\d+)$/.exec(cableTarget);
-    if (pocketMatch) {
-      const [, size, idxStr] = pocketMatch;
-      const pocket = (p.cablePockets || []).filter(i => i.type === size)[parseInt(idxStr, 10)];
-      const variant = pocket && Elements.def('cablePocket').variants[pocket.type];
-      if (!variant || !variant.cableNode) return [];
-      const n = variant.cableNode;
-      // the node on each of the square's four sides
-      return [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([c, si]) => {
-        const local = { x: n.x * c - n.y * si, y: n.x * si + n.y * c };
-        const localDir = { x: n.dir.x * c - n.dir.y * si, y: n.dir.x * si + n.dir.y * c };
-        const pt = embeddableLocalToWorld(local, pocket, p);
-        return { x: pt.x, y: pt.y, dir: embeddableLocalDirToWorld(localDir, pocket, p) };
-      });
-    }
-    return [];
+    const pocket = target.item;
+    const n = Elements.def('cablePocket').variants[pocket.type].cableNode;
+    if (!n) return [];
+    // the node on each of the square's four sides
+    return [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([c, si]) => {
+      const local = { x: n.x * c - n.y * si, y: n.x * si + n.y * c };
+      const localDir = { x: n.dir.x * c - n.dir.y * si, y: n.dir.x * si + n.dir.y * c };
+      const pt = embeddableLocalToWorld(local, pocket, p);
+      return { x: pt.x, y: pt.y, dir: embeddableLocalDirToWorld(localDir, pocket, p) };
+    });
   }
 
   // One routing request per source instance that has a target and per

@@ -17,8 +17,7 @@ const T_STEM_H = 20, T_STEM_W = 30, T_BASE_H = 20;
 //
 // `topNotches` is a LIST now (see buildTopNotchCorners below) — each
 // T-slot instance in the list gets its own independent pair of entry
-// points, indexed the same way cablePocket instances are ('tslot:<n>',
-// 0-based in the list's own order — see cable-channels.js).
+// points; which one a channel is sent to: js/core/cable-targets.js.
 function tSlotEntryPoints(notch, W){
   if (!notch || notch.type !== 'tslot' || !(notch.width > 0)) return null;
   const cx = W/2 + (notch.offset || 0);
@@ -30,18 +29,6 @@ function tSlotEntryPoints(notch, W){
     left:  { x: cx - notch.width/2, y, dir: { x: -1, y: 0 } },
     right: { x: cx + notch.width/2, y, dir: { x: 1, y: 0 } },
   };
-}
-
-// Resolves every 'tslot'-type entry in `topNotches` (in list order) into
-// its own entry-point pair, skipping any non-T-slot / zero-width entries.
-// This is what cable-channels.js indexes into for a 'tslot:<n>' target —
-// `n` counts only among T-slot notches, same convention as
-// 'bigPocket:<n>'/'smallPocket:<n>' counting only among their own type.
-function allTSlotEntryPoints(p){
-  const { W, H, topNotches } = p;
-  return (topNotches || [])
-    .map(notch => tSlotEntryPoints({ ...notch, __H: H }, W))
-    .filter(Boolean);
 }
 
 // Corner tabletop (shape 'corner', as in the deskos.ru configurator): a

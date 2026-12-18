@@ -99,17 +99,8 @@
   function updateCableTargetOptions(containerId, items, p){
     const containerEl = document.getElementById(containerId);
     if (!containerEl) return;
-    const smallCount = (p.cablePockets || []).filter(i => i.type === 'small').length;
-    const bigCount = (p.cablePockets || []).filter(i => i.type === 'big').length;
-    // T-slots are indexed among topNotches entries of type 'tslot' only,
-    // 0-based in list order — same "count only within this type" rule as
-    // the pocket counts just above (see cable-channels.js's
-    // resolveCableTargets for the matching lookup).
-    const tSlotCount = (p.topNotches || []).filter(n => n.type === 'tslot' && n.width > 0).length;
-    let optionsHtml = '<option value="none">Нет</option>';
-    for (let i = 0; i < tSlotCount; i++) optionsHtml += `<option value="tslot:${i}">Т-вырез №${i + 1}</option>`;
-    for (let i = 0; i < bigCount; i++) optionsHtml += `<option value="bigPocket:${i}">Большой карман №${i + 1}</option>`;
-    for (let i = 0; i < smallCount; i++) optionsHtml += `<option value="smallPocket:${i}">Малый карман №${i + 1}</option>`;
+    const optionsHtml = '<option value="none">Нет</option>'
+      + CableTargets.all(p).map(t => `<option value="${t.value}">${t.label}</option>`).join('');
 
     containerEl.querySelectorAll('select[data-cable-target-select]').forEach(sel => {
       const idx = parseInt(sel.dataset.idx, 10);

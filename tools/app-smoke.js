@@ -238,6 +238,30 @@ const project = (values = {}, instances = {}) => ({ ...BASE, values: { ...BASE.v
     await key('KeyZ', CTRL);
     check('loading a project starts a new history', await ev(`document.getElementById('rectW').value`) === '1900');
 
+    // Channels stay on the pocket they were sent to when another one goes.
+    const pocket = (insetX, type = 'small') => ({ type, anchor: 'top', insetX, insetY: 150 });
+    const target = () => ev(`UI.buildProjectData().instances.chargers[0].cableTarget`);
+    const withTarget = (cableTarget) => load(project({}, { cablePockets: [pocket(-500), pocket(0), pocket(500)],
+      chargers: [{ anchor: 'topLeft', insetX: 300, insetY: 400, cableTarget }] }));
+    const removePocket = (i) => ev(`document.querySelectorAll('#cablePocketsList .instance-remove-btn')[${i}].click(), 1`);
+    await withTarget('smallPocket:1');
+    await removePocket(0);
+    check('another pocket removed: the channel stays on its own', await target() === 'smallPocket:0', await target());
+    await removePocket(0);
+    check('its own pocket removed: no channel, not the next pocket', await target() === 'none', await target());
+    await withTarget('smallPocket:1');
+    await ev(`(() => { const s = document.querySelectorAll('#cablePocketsList select[data-field="type"]')[1];
+      s.value = 'big'; s.dispatchEvent(new Event('change')); })(), 1`);
+    check('its own pocket became a big one: the channel follows', await target() === 'bigPocket:0', await target());
+
+    // A file without some fields opens the same whatever was open before.
+    const fresh = await json('UI.buildProjectData().values');
+    await load(project({ tabletopShape: 'trapezoid', trapW: '300', cornerW: '700', cornerSide: 'left', trapNotchOn: false }));
+    await load(project());
+    const again = await json('UI.buildProjectData().values');
+    check('fields a file lacks are not left from the previous project', JSON.stringify(again) === JSON.stringify(fresh),
+      Object.keys(fresh).filter(k => fresh[k] !== again[k]));
+
     // Retired variants (hidden: true): not offered in a row of another type,
     // still listed and selected in a row of an old project that uses them.
     // The tray has one type left to offer, so a HOOK row has no select at all.

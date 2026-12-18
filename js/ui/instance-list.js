@@ -43,8 +43,15 @@ const UI = (() => {
       onChange();
     }
 
+    // Changes a list keeping the cable channels on the targets they were
+    // sent to, whatever number those have afterwards (js/core/cable-targets.js).
+    function keepingTargets(change){
+      const lists = () => Object.fromEntries((UI.ELEMENT_MANAGERS || []).map(({ key, mgr }) => [key, mgr.items]));
+      CableTargets.follow(lists, change);
+    }
+
     function remove(idx){
-      items.splice(idx, 1);
+      keepingTargets(() => items.splice(idx, 1));
       renderList();
       onChange();
     }
@@ -103,9 +110,11 @@ const UI = (() => {
           // 0) so fields with a computed placeholder default — like the
           // USB charger's insetX — can fall back to that live default in
           // buildContours instead of silently becoming a real zero inset.
-          items[idx][field] = isCheckbox ? input.checked
+          const value = isCheckbox ? input.checked
             : isNumeric ? (input.value === '' ? null : (parseFloat(input.value) || 0))
             : input.value;
+          if (field === 'type') keepingTargets(() => { items[idx].type = value; });
+          else items[idx][field] = value;
           if (field === 'type' && onTypeChange) onTypeChange(items[idx]);
           if (input.tagName === 'SELECT') {
             renderList(); // a select change may affect which fields this row shows (e.g. anchor axis visibility)

@@ -29,6 +29,7 @@ const PRECACHE = [
   "icons/icon-192.png",
   "icons/icon-512.png",
   "index.html",
+  "js/core/cable-targets.js",
   "js/core/drawing.js",
   "js/core/element-file.js",
   "js/core/element-sheet.js",

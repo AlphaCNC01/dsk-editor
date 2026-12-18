@@ -26,10 +26,15 @@
     'dimensionsOn', 'woodTint',
     'frameArticle', 'orderExtras', 'orderComment',
   ];
-  // Fields a file may lack (saved before the field existed): reset on
-  // load, so the previous project's values don't end up in this one.
-  const ORDER_FIELD_BLANKS = { woodTint: 'natural', frameArticle: '', orderExtras: '', orderComment: '',
-    notchShift: '0', underframeShift: '0', cornerFrameLayout: '', cornerFrameInsetFront: '50', cornerFrameShift: '0' };
+  // A field the file lacks (saved before the field existed) gets the blank
+  // form's value from index.html, so the previous project's values don't
+  // end up in this one.
+  function setBlank(input){
+    if (input.type === 'checkbox') input.checked = input.defaultChecked;
+    else if (input.id === 'underframeType') input.value = UNDERFRAME_DEFAULT_TYPE;
+    else if (input.tagName === 'SELECT') input.selectedIndex = Math.max(0, [...input.options].findIndex(o => o.defaultSelected));
+    else input.value = input.defaultValue;
+  }
 
   function buildProjectData(){
     const values = {};
@@ -78,11 +83,8 @@
     if (!('tabletopShape' in values)) values.tabletopShape = values.notchOn === false ? 'rect' : 'ergo';
     data = { ...data, values };
     for (const id of SIMPLE_INPUT_IDS) {
-      if (!(id in data.values)) {
-        if (id in ORDER_FIELD_BLANKS) el(id).value = ORDER_FIELD_BLANKS[id];
-        continue;
-      }
       const input = el(id);
+      if (!(id in data.values)) { setBlank(input); continue; }
       const val = data.values[id];
       if (input.type === 'checkbox') input.checked = !!val;
       else input.value = val === null || val === undefined ? '' : val;
