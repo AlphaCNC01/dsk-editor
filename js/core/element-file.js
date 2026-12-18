@@ -18,7 +18,7 @@ const ElementFile = (() => {
 // Format: js/elements/GUIDE.md, shapes: js/core/shapes.js.
 `;
 
-  const DEF_ORDER = ['id', 'paramsKey', 'defaultVariant', 'notes', 'ui', 'params', 'variants'];
+  const DEF_ORDER = ['id', 'paramsKey', 'defaultVariant', 'notes', 'pocketLayers', 'ui', 'params', 'variants'];
   const VARIANT_ORDER = ['sku', 'label', 'hidden', 'supplierSku', 'supplierMark', 'notes'];
   const SHAPE_ORDER = {
     rect:   ['type', 'name', 'x', 'y', 'w', 'h', 'r', 'angle', 'layer'],

@@ -251,7 +251,18 @@
     // Defaults are kept as-is (raw) here since a value may be a function
     // (evaluated lazily per-instance, per-render — see evalVal) rather
     // than a plain literal.
-    const rawDefaults = { rotation: 0, mirror: 'none', ...Object.fromEntries(choices.map(c => [c.key, ''])), ...cfg.defaults };
+    // Parts the element lets each instance change on its own: a pocket
+    // turned apart from the rest (`pocketLayers`, the wireless charger)
+    // and the engraving on the face, which can be switched off.
+    const hasPocketRotation = !!(element && element.pocketLayers && element.pocketLayers.length);
+    const hasEngraving = !!(element && element.VARIANTS && Object.values(element.VARIANTS)
+      .some(v => (v.parts || []).some(pt => pt.layer === 'ENGRAVING')));
+    const rawDefaults = {
+      rotation: 0, mirror: 'none',
+      ...(hasPocketRotation ? { pocketRotation: 0 } : {}),
+      ...(hasEngraving ? { engraving: true } : {}),
+      ...Object.fromEntries(choices.map(c => [c.key, ''])), ...cfg.defaults,
+    };
     // New instances start on the element's own defaultVariant, so the
     // select shows what the geometry actually draws.
     if (typeSelector && rawDefaults.type === undefined && element && element.defaultVariant) {
@@ -355,6 +366,23 @@
               <label>${prm.label} <span class="unit">мм</span></label>
               <input type="number" data-field="${prm.key}" data-idx="${idx}" value="${inst[prm.key] != null ? inst[prm.key] : ''}" placeholder="${prm.default}"${prm.min != null ? ` min="${prm.min}"` : ''} step="1">
             </div>`).join('') + '</div>';
+        }
+        if (hasPocketRotation) {
+          html += `
+            <div class="field">
+              <label>Повернуть выемку <span class="unit">°, CCW</span></label>
+              <input type="number" data-field="pocketRotation" data-idx="${idx}" value="${inst.pocketRotation || 0}" step="1">
+            </div>`;
+        }
+        if (hasEngraving) {
+          html += `
+            <div class="toggle-row">
+              <span>Гравировка</span>
+              <label class="switch">
+                <input type="checkbox" data-field="engraving" data-idx="${idx}">
+                <span class="track"></span>
+              </label>
+            </div>`;
         }
         if (cableTargetLabel && (!cableTargetWhen || cableTargetWhen(inst))) {
           html += cableTargetSelectHtml(idx, inst, cableTargetLabel);

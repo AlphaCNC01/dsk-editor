@@ -177,7 +177,7 @@ const Shapes = (() => {
       if (!prm || !PARAM_KEY.test(prm.key || '')) { out.push(`${where}: key — латиница в camelCase`); return; }
       if (seen.has(prm.key)) out.push(`${where}: key повторяется`);
       seen.add(prm.key);
-      if (['type', 'anchor', 'insetX', 'insetY', 'rotation', 'mirror', 'dimensionsOn', 'cableTarget'].includes(prm.key)) out.push(`${where}: key занят полем экземпляра`);
+      if (['type', 'anchor', 'insetX', 'insetY', 'rotation', 'mirror', 'dimensionsOn', 'cableTarget', 'pocketRotation', 'engraving'].includes(prm.key)) out.push(`${where}: key занят полем экземпляра`);
       if (!prm.label) out.push(`${where}: нет label`);
       if (!Number.isFinite(prm.default)) out.push(`${where}: default должен быть числом`);
       if (!Array.isArray(prm.drives) || !prm.drives.length) { out.push(`${where}: нет drives`); return; }

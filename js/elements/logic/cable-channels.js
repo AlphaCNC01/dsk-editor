@@ -115,9 +115,9 @@ Elements.register((() => {
       if (!variant || !variant.cableNode) return;
       const targets = resolveCableTargets(instance.cableTarget, p);
       if (!targets.length) return; // chosen target no longer exists — skip, don't fall back
-      const sourcePt = embeddableLocalToWorld(variant.cableNode, instance, p);
-      const sourceDir = embeddableLocalDirToWorld(variant.cableNode.dir, instance, p);
-      const n = variant.cableNode;
+      const n = pocketLocal(variant.cableNode, instance);
+      const sourcePt = embeddableLocalToWorld(n, instance, p);
+      const sourceDir = embeddableLocalDirToWorld(n.dir, instance, p);
       const startDepth = n.depth != null ? { depth: n.depth, depthAnchor: n.depthAnchor || 'bottom', rampLength: n.rampLength } : null;
       requests.push({ source: { x: sourcePt.x, y: sourcePt.y, dir: sourceDir }, targets, width, layer, owner: { key, index }, cableTarget: instance.cableTarget, startDepth, connectors: n.connectors || null, straight: connectorStretches(n.connectors) });
     });

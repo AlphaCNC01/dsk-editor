@@ -150,6 +150,21 @@ function embeddableLocalToWorld(localPt, instance, p){
   return { x: placed.x, y: placed.y };
 }
 
+// A cableNode on an element with `pocketLayers` belongs to the pocket:
+// turned by the instance's own pocketRotation, in local space, before
+// embeddableLocalToWorld / embeddableLocalDirToWorld. -> { x, y, dir }
+function pocketLocal(node, instance){
+  const deg = instance.pocketRotation || 0;
+  if (!deg) return node;
+  const [pt] = Geo.rotate([{ x: node.x, y: node.y, bulge: 0 }], deg);
+  const out = { ...node, x: pt.x, y: pt.y };
+  if (node.dir) {
+    const [d] = Geo.rotate([{ x: node.dir.x, y: node.dir.y, bulge: 0 }], deg);
+    out.dir = { x: d.x, y: d.y };
+  }
+  return out;
+}
+
 // Maps a direction vector given in an embeddable instance's own local
 // coordinates into world space — same mirror/rotate as
 // embeddableLocalToWorld, but no translation (a direction has no
@@ -196,7 +211,15 @@ function embeddableLocalDirToWorld(localDir, instance, p){
 //                always fixed regardless of what's configured, both
 //                handled here rather than baking USB-charger-specific
 //                logic into the shared buildContours below.
-function registerSimpleEmbeddable({ id, paramsKey, variants, defaultVariant, params }){
+//   pocketLayers — optional layer names turned by the instance's own
+//                `pocketRotation` (degrees, CCW, around (0,0)) before the
+//                instance's rotate/mirror: the wireless charger's pocket
+//                turns on its own, the engraving on the face stays. The
+//                variant's cableNode sits on the pocket and turns with it
+//                (see pocketLocal).
+// An instance with `engraving: false` drops its ENGRAVING parts.
+function registerSimpleEmbeddable({ id, paramsKey, variants, defaultVariant, params, pocketLayers }){
+  const pocketSet = new Set(pocketLayers || []);
   function buildContours(p){
     const instances = p[paramsKey] || [];
     const entries = [];
@@ -213,8 +236,10 @@ function registerSimpleEmbeddable({ id, paramsKey, variants, defaultVariant, par
       // list row by it. Exports ignore it.
       const source = { key: paramsKey, index };
       for (const { verts, layer } of parts){
+        if (layer === 'ENGRAVING' && instance.engraving === false) continue;
+        const own = pocketSet.has(layer) ? Geo.rotate(verts, instance.pocketRotation || 0) : verts;
         // All transforms (mirror, rotate) are applied relative to (0,0).
-        const placed = Geo.translate(Geo.rotate(Geo.mirror(verts, mirror), rotation), center.x, center.y);
+        const placed = Geo.translate(Geo.rotate(Geo.mirror(own, mirror), rotation), center.x, center.y);
         entries.push({ contour: placed, layer, source });
       }
     });
@@ -230,7 +255,7 @@ function registerSimpleEmbeddable({ id, paramsKey, variants, defaultVariant, par
   // elements to be silently skipped before).
   // `defaultVariant` is exposed too so the UI (createEmbeddableManager)
   // can build the type selector and the new-instance default on its own.
-  Elements.register({ id, paramsKey, buildContours, VARIANTS: variants, defaultVariant, params });
+  Elements.register({ id, paramsKey, buildContours, VARIANTS: variants, defaultVariant, params, pocketLayers: pocketLayers || [] });
   return variants;
 }
 
@@ -274,7 +299,7 @@ function defineElement(def){
   });
   Elements.define(def);
   if (def.paramsKey) {
-    registerSimpleEmbeddable({ id: def.id, paramsKey: def.paramsKey, variants: def.variants, defaultVariant: def.defaultVariant, params: def.params });
+    registerSimpleEmbeddable({ id: def.id, paramsKey: def.paramsKey, variants: def.variants, defaultVariant: def.defaultVariant, params: def.params, pocketLayers: def.pocketLayers });
   }
   return def.variants;
 }

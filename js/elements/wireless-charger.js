@@ -7,7 +7,9 @@ defineElement({
   paramsKey: 'chargers',
   defaultVariant: 'standard',
   notes: `Беспроводная зарядка. Данные из ArtCAM SVG производителя, (0,0) — геометрический центр.
-Три контура — значок на лицевой стороне (молния и две дуги), четвёртый — выемка под модуль на нижней стороне (WIRELESS_POCKET).`,
+Три контура — значок на лицевой стороне (молния и две дуги), четвёртый — выемка под модуль на нижней стороне (WIRELESS_POCKET).
+Выемка поворачивается отдельно от гравировки (поле экземпляра pocketRotation), гравировку можно отключить (engraving: false).`,
+  pocketLayers: ['WIRELESS_POCKET'],
   variants: {
     standard: {
       sku: 'BZ',
