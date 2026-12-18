@@ -120,6 +120,71 @@ Elements.register((() => {
     });
   }
 
+  // The light's own channels, laid without a target to pick: from each
+  // light (its profile's end nearer the pocket, at the groove's end) and
+  // from each light button to the power supply pocket with the same
+  // number, or the first one (js/elements/light-psu.js). The pocket takes
+  // a channel in the middle of any of its sides. LED: 4 mm, RGB (4-5
+  // wires): 5.5 mm. The button's channel starts deep (its cableNode) and
+  // rises to its own depth; a button set into the underside turns its node
+  // towards the pocket.
+  function collectLightRequests(p, requests){
+    const psus = p.lightPsus || [];
+    if (!psus.length) return;
+    const psuDef = Elements.def('lightPsu').variants;
+    const psuOf = (i) => {
+      const inst = psus[i] || psus[0];
+      const variant = psuDef[inst.type] || psuDef.led;
+      const pocket = variant.shapes.find(s => s.name === 'выборка');
+      const node = (x, y, dx, dy) => {
+        const pt = embeddableLocalToWorld({ x, y }, inst, p);
+        return { x: pt.x, y: pt.y, dir: embeddableLocalDirToWorld({ x: dx, y: dy }, inst, p) };
+      };
+      const hw = pocket.w / 2, hh = pocket.h / 2;
+      return {
+        target: psus[i] ? `lightPsu:${i}` : 'lightPsu:0',
+        center: embeddableLocalToWorld({ x: pocket.x, y: pocket.y }, inst, p),
+        targets: [node(pocket.x + hw, pocket.y, 1, 0), node(pocket.x - hw, pocket.y, -1, 0),
+          node(pocket.x, pocket.y + hh, 0, 1), node(pocket.x, pocket.y - hh, 0, -1)],
+      };
+    };
+    (p.lights || []).forEach((inst, index) => {
+      const psu = psuOf(index);
+      const half = (inst.length || 0) / 2;
+      const ends = [1, -1].map(sx => {
+        const pt = embeddableLocalToWorld({ x: sx * half, y: 0 }, inst, p);
+        return { x: pt.x, y: pt.y, dir: embeddableLocalDirToWorld({ x: sx, y: 0 }, inst, p) };
+      });
+      const dist = (q) => Math.hypot(q.x - psu.center.x, q.y - psu.center.y);
+      const source = dist(ends[0]) <= dist(ends[1]) ? ends[0] : ends[1];
+      const rgb = inst.type === 'rgb';
+      requests.push({ source, targets: psu.targets, width: rgb ? 5.5 : 4, layer: rgb ? 'CABLE_CHANNEL_5_5' : 'CABLE_CHANNEL_4',
+        owner: { key: 'lights', index }, cableTarget: psu.target, startDepth: null, connectors: null, ownCrossing: true });
+    });
+    const buttonDef = Elements.def('lightButton').variants;
+    (p.lightButtons || []).forEach((inst, index) => {
+      const variant = buttonDef[inst.type] || buttonDef.edge;
+      const n = variant.cableNode;
+      if (!n) return;
+      const psu = psuOf(index);
+      // the node as drawn, or (underside button) turned by 90/180/270 deg
+      const turns = inst.type === 'bottom' ? [[1, 0], [0, 1], [-1, 0], [0, -1]] : [[1, 0]];
+      const candidates = turns.map(([c, si]) => {
+        const pt = embeddableLocalToWorld({ x: n.x * c - n.y * si, y: n.x * si + n.y * c }, inst, p);
+        const dir = embeddableLocalDirToWorld({ x: n.dir.x * c - n.dir.y * si, y: n.dir.x * si + n.dir.y * c }, inst, p);
+        return { x: pt.x, y: pt.y, dir };
+      });
+      const facing = (q) => {
+        const dx = psu.center.x - q.x, dy = psu.center.y - q.y, l = Math.hypot(dx, dy) || 1;
+        return (q.dir.x * dx + q.dir.y * dy) / l;
+      };
+      const source = candidates.reduce((a, b) => facing(b) > facing(a) + 1e-9 ? b : a);
+      const startDepth = n.depth != null ? { depth: n.depth, depthAnchor: n.depthAnchor || 'bottom', rampLength: n.rampLength } : null;
+      requests.push({ source, targets: psu.targets, width: 4, layer: 'CABLE_CHANNEL_4',
+        owner: { key: 'lightButtons', index }, cableTarget: psu.target, startDepth, connectors: null });
+    });
+  }
+
   // Layers a channel must keep clear of: everything milled from the
   // underside or cut through. Not obstacles: the outline (the router keeps
   // its own distance from the edge), reference outlines of bought parts,
@@ -144,21 +209,23 @@ Elements.register((() => {
     collectRequests('usbChargers', Elements.def('usbCharger').variants, 4, 'CABLE_CHANNEL_4', p, requests);
     collectRequests('usbHubs', Elements.def('usbHub').variants, 5.5, 'CABLE_CHANNEL_5_5', p, requests);
     collectRequests('pults', Elements.def('pult').variants, 5.5, 'CABLE_CHANNEL_5_5', p, requests);
+    collectLightRequests(p, requests);
     return requests;
   }
 
   function buildContours(p){
     const requests = requestsOf(p);
     if (!requests.length) return [];
-    const obstacles = [], outlines = [], crossings = [], crossingDepths = [];
+    const obstacles = [], outlines = [], crossings = [], crossingDepths = [], crossingOwners = [];
     for (const element of Elements.all()){
       if (element.id === 'cableChannels') continue;
-      for (const { contour, layer } of element.buildContours(p) || []){
+      for (const { contour, layer, source } of element.buildContours(p) || []){
         const def = Layers.get(layer);
         if (layer === 'OUTLINE') outlines.push(Geo.tessellateContour(contour, 32, true));
         else if (def && def.channelCrossing) {
           crossings.push(Geo.tessellateContour(contour, 32, true));
           crossingDepths.push(def.machining.depth);
+          crossingOwners.push(source || null);
         }
         else if (isObstacleLayer(layer)) obstacles.push(Geo.tessellateContour(contour, 32, true));
       }
@@ -168,7 +235,10 @@ Elements.register((() => {
     requests.forEach((r, i) => {
       if (!routed[i]) return;
       out.push({ contour: routed[i].contour, layer: r.layer, source: r.owner });
-      for (const dip of dipsOf(routed[i].path, r, crossings, crossingDepths)) {
+      // A light's channel starts at its own groove's end: no dip there.
+      const own = (o) => r.ownCrossing && crossingOwners[o] && crossingOwners[o].key === r.owner.key && crossingOwners[o].index === r.owner.index;
+      const keep = crossings.map((_, o) => !own(o));
+      for (const dip of dipsOf(routed[i].path, r, crossings.filter((_, o) => keep[o]), crossingDepths.filter((_, o) => keep[o]))) {
         out.push({ contour: dip.contour, layer: 'CABLE_CHANNEL_DIP', source: r.owner, dip: dip.dip });
       }
       for (const contour of connectorPockets(routed[i].path, r.connectors)) {

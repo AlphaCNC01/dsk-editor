@@ -366,17 +366,55 @@
   const lightInset = (axis) => (inst, p) =>
     Elements.insetsForPoint(inst.anchor, lightCenter(inst, p), { minX: 0, minY: 0, maxX: p.W, maxY: p.H })[axis];
 
-  // Parts of the light that aren't drawn yet: only noted in the project.
-  const PRESENT = [{ value: 'yes', text: 'Есть' }, { value: 'no', text: 'Нет' }];
   UI.ELEMENT_MANAGERS.push({ key: 'lights', mgr: UI.createEmbeddableManager({
     key: 'lights', label: 'Подсветка', addLabel: 'Добавить подсветку',
     defaults: { anchor: 'top', insetX: lightInset('insetX'), insetY: lightInset('insetY') },
     paramDefaults: { length: (inst, p) => lightLength(p) },
-    choices: [
-      { key: 'powerSupply', label: 'Блок питания', options: PRESENT },
-      { key: 'controller', label: 'Контроллер', options: PRESENT },
-      { key: 'button', label: 'Кнопка включения', options: PRESENT },
-    ]
+  }) });
+
+  // Light's power supply pocket (js/elements/light-psu.js): no type of its
+  // own, it follows the light with the same number (or the first one): LED
+  // or RGB with the controller. By default in the middle of the depth at the
+  // right edge, its near side 50 mm in from the leg's top rail, along it.
+  // Registered after the lights: readParams has resolved them by then.
+  const PSU_FROM_RAIL = 50;
+  const psuVariants = Elements.def('lightPsu').variants;
+  const lightTypeFor = (p, i) => {
+    const lights = p.lights || [];
+    const light = lights[i] || lights[0];
+    return light && psuVariants[light.type] ? light.type : 'led';
+  };
+  const psuMgr = UI.createEmbeddableManager({
+    key: 'lightPsus', label: 'Блоки питания подсветки', addLabel: 'Добавить блок питания',
+    typeSelector: { label: 'Тип', options: [] },
+    defaults: {
+      anchor: 'right',
+      insetX: (inst, p) => {
+        const type = lightTypeFor(p, psuMgr.items.indexOf(inst));
+        const pocket = psuVariants[type].shapes.find(s => s.name === 'выборка');
+        const anchor = inst.anchor || 'right';
+        return Math.round(frameInset(inst, p, anchor) + underframeRailWidth(p.underframeType) + PSU_FROM_RAIL + pocket.w / 2);
+      },
+      insetY: 0,
+    },
+    dimensionsDefault: false,
+  });
+  const psuResolve = psuMgr.resolveItems;
+  psuMgr.resolveItems = (p) => psuResolve(p).map((it, i) => ({ ...it, type: lightTypeFor(p, i) }));
+  UI.ELEMENT_MANAGERS.push({ key: 'lightPsus', mgr: psuMgr });
+
+  // Light's button: on the front edge like the end USB parts, by default at
+  // the left leg (they default to the right one); set into the underside
+  // 40 mm in from the edge. Its channel goes to the power supply pocket by
+  // itself (cable-channels.js).
+  const buttonInsetX = (inst, p) => frameInset(inst, p) + 220;
+  UI.ELEMENT_MANAGERS.push({ key: 'lightButtons', mgr: UI.createEmbeddableManager({
+    key: 'lightButtons', label: 'Кнопки подсветки', addLabel: 'Добавить кнопку',
+    defaults: {
+      anchor: 'bottomLeft',
+      insetX: buttonInsetX,
+      insetY: (inst, p) => frontInsetY(buttonInsetX, inst.type === 'bottom' ? 40 : 0)(inst, p),
+    },
   }) });
 
   // Panel order of the element sections: the order of the data files in

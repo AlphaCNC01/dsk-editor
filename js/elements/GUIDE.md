@@ -219,6 +219,9 @@ in which direction it leaves).
   `pultMgr` in `js/ui/element-managers.js`) and one `collectRequests(...)`
   line in `buildContours` of `cable-channels.js` (channel width and layer).
 - If the chosen target no longer exists, the channel is skipped (no fallback).
+- The light's channels have no target to pick: from each light (its groove's end nearer the
+  pocket) and from each light button to the power supply pocket with the same number, or the
+  first one (`collectLightRequests` in `cable-channels.js`); no pocket, no channel.
 - A source node can start deeper than the channel: `cableNode: { ..., depth, depthAnchor, rampLength? }`
   (depth read like a layer's machining depth, `depthAnchor` 'bottom' by default). G-code then
   also cuts a slope from that depth up to the channel's own (CNC-only layer `CABLE_CHANNEL_RAMP`,

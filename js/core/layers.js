@@ -290,6 +290,18 @@ const Layers = (() => {
     style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
     machining: { side: 'bottom', depth: 6, depthAnchor: 'bottom', millType: 'pocket', entry: 'zigzag' } },
 
+  // pocket for the light's power supply (and the RGB controller), with room
+  // for the wires (js/elements/light-psu.js): 20 mm on any tabletop
+  LIGHT_PSU_POCKET: { name: 'LIGHT_PSU_POCKET', color: 4,
+    style: { stroke: '#e0a84a', fillOpacity: 0.15, strokeWidth: 1.5, dashed: true },
+    machining: { side: 'bottom', depth: 20, depthAnchor: 'bottom', millType: 'pocket', entry: 'spiral' } },
+
+  // seat of the light's button set into the underside (js/elements/light-button.js):
+  // Ø10, 22 deep
+  LIGHT_BUTTON_HOLE: { name: 'LIGHT_BUTTON_HOLE', color: 4,
+    style: { stroke: '#e0a84a', fillOpacity: 0.15, dashed: true },
+    machining: { side: 'bottom', depth: 22, depthAnchor: 'bottom', millType: 'pocket', entry: 'spiral', tool: '4x22' } },
+
   // dimension lines — pure reference, never milled, so no `machining` at all
   DIMENSIONS: { name: 'DIMENSIONS', color: 1,
     style: { stroke: '#4d82ff', fillOpacity: 1, strokeWidth: 1, level: 6 } },

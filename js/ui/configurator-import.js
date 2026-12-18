@@ -378,11 +378,13 @@ const ConfiguratorImport = (() => {
       const type = LIGHT_VARIANTS[lightComp && lightComp.variant] || LIGHT_VARIANTS[opts.light && c.lightType]
         || (/RGB/i.test(names) ? 'rgb' : /LED/i.test(names) ? 'led' : null);
       if (!type) warnings.push('Тип подсветки в заказе не указан — поставлена LED.');
-      const light = { type: type || 'led' };
-      if (/кнопк/i.test(names)) light.button = 'yes';
-      lights.push(light);
+      lights.push({ type: type || 'led' });
       defaulted.push('подсветка');
     }
+    // Its power supply always goes with it (a pocket, LED or RGB by the
+    // light); a button only when the order names one: in the front edge.
+    const lightPsus = lights.map(() => ({ anchor: 'right' }));
+    const lightButtons = lights.length && /кнопк/i.test(lightNames.join(' ')) ? [{ type: 'edge', anchor: 'bottomLeft' }] : [];
 
     // Everything else that was ordered for the table goes to the list.
     // [what it is, is it on the drawing]
@@ -428,7 +430,7 @@ const ConfiguratorImport = (() => {
         values,
         instances: {
           topNotches, pults, chargers, usbChargers, usbHubs, outletBlocks,
-          phoneStands, trays, pullouts, pcHolders, cablePockets, lights,
+          phoneStands, trays, pullouts, pcHolders, cablePockets, lights, lightPsus, lightButtons,
         },
       },
       warnings,
